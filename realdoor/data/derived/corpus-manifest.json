@@ -1,0 +1,87 @@
+[
+  {
+    "id": "irc-42",
+    "file": "irc-42.pdf",
+    "sha256": "b6bfd7ae466c95a7eecd32a40e22b42f44e64187da4f54616b3a9200fe9d32d9",
+    "authority_level": "statute",
+    "page_count": 32,
+    "chunks": 66,
+    "pages_skipped": [],
+    "strategy": "statute",
+    "is_primary": true
+  },
+  {
+    "id": "rev-rul-2020-4",
+    "file": "rev-rul-2020-4.pdf",
+    "sha256": "221cfde26248975739f62b2f5a153635a5bbf783ec3582c2ff694ed5369fa9fc",
+    "authority_level": "irs_ruling",
+    "page_count": 36,
+    "chunks": 1,
+    "pages_skipped": [],
+    "strategy": "ruling",
+    "is_primary": true
+  },
+  {
+    "id": "rev-rul-89-24",
+    "file": "rev-rul-89-24.pdf",
+    "sha256": "fef26474e20ed394d6197bfe64f80fcb29d46c293f64dd3a498e09f413da458a",
+    "authority_level": "irs_ruling",
+    "page_count": 1,
+    "chunks": 0,
+    "no_text_layer": true,
+    "warning": "scanned image, no extractable text — OCR not applied; contributes no chunks"
+  },
+  {
+    "id": "rev-rul-94-57",
+    "file": "rev-rul-94-57.pdf",
+    "sha256": "aa974fb1343db1fd72f2f779bf46daf961bf8b5a6a0cd7231ca3c91f94f07673",
+    "authority_level": "irs_ruling",
+    "page_count": 2,
+    "chunks": 0,
+    "no_text_layer": true,
+    "warning": "scanned image, no extractable text — OCR not applied; contributes no chunks"
+  },
+  {
+    "id": "hera-report",
+    "file": "HERA-Income-Limits-Report-FY26.pdf",
+    "sha256": "14d83385b414d3d303459b1c5451d0724eebc257ac9037d3574f3cad4cfb9230",
+    "authority_level": "hud_guidance",
+    "chunks": 0,
+    "excluded": true,
+    "reason": "table-only PDF, no prose front matter; numbers sourced from db/seed, not ingested (runbook §0)"
+  },
+  {
+    "id": "mtsp-briefing",
+    "file": "MTSP-Briefing-26.pdf",
+    "sha256": "b0a9c17134eaf711680f720a035f841ca8b431bea9168c12aa03c52ecc7152ca",
+    "authority_level": "hud_guidance",
+    "page_count": 19,
+    "chunks": 19,
+    "pages_skipped": [],
+    "strategy": "hud_full",
+    "is_primary": true
+  },
+  {
+    "id": "hud-4350-3-ch5",
+    "file": "hud-4350-3-ch5.pdf",
+    "sha256": "4948654acbdcd6d9207e1e119ddc6be0d70dee0d91e963c8488d6e7ef5f2647b",
+    "authority_level": "hud_guidance",
+    "page_count": 80,
+    "chunks": 80,
+    "pages_skipped": [],
+    "strategy": "hud_full",
+    "is_primary": true
+  },
+  {
+    "id": "mtsp-methodology",
+    "file": "mtsp-2026-methodology.pdf",
+    "absent": true,
+    "optional": true
+  },
+  {
+    "id": "ma-lihtc-manual",
+    "file": "ma-lihtc-manual.pdf",
+    "absent": true,
+    "optional": true
+  }
+]

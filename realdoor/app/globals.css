@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+/* Case File design tokens — BUILD-SPEC Phase 7 */
+@theme {
+  --color-ink: #12100E;
+  --color-paper: #EDE6D8;
+  --color-slate: #1E1B17;
+  --color-stamp: #B23A2E;
+  --color-seal: #2F6F5E;
+  --color-rule: #8A7F6B;
+}
+
+body {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}

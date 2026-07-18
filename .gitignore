@@ -1,0 +1,9 @@
+# The starter pack is committed extracted under realdoor/vendor/; the zip is redundant + large.
+RealDoor_Hackathon_Starter_Pack_v1.zip
+
+# Safety nets (also covered by realdoor/.gitignore)
+**/node_modules/
+**/.next/
+**/.env.local
+**/__pycache__/
+*.pyc
