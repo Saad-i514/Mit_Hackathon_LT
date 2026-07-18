@@ -7,6 +7,9 @@ export const HUD_AREA = 'Boston-Cambridge-Quincy, MA-NH HMFA';
 export const CORE_CHALLENGE_BAND = 60;                 // 60% AMI is the scored threshold
 export const PAGE_SIZE_POINTS = { width: 612, height: 792 } as const;
 
+// Models (BUILD-SPEC §2): mini for extraction/classification/injection, 4.1 for the rules composer.
+export const MODELS = { extract: 'gpt-4.1-mini', composer: 'gpt-4.1' } as const;
+
 // starter/src/calculate.py — annualise recurring gross income by explicit frequency.
 export const FREQUENCY = {
   weekly: 52, biweekly: 26, semimonthly: 24, monthly: 12, annual: 1,

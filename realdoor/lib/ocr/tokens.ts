@@ -11,6 +11,20 @@ export interface Token {
   ocrConfidence?: number;
 }
 
+/** Reconstruct readable text from tokens (newline on vertical change), preserving rough layout. */
+export function tokensToText(tokens: Token[]): string {
+  let out = '';
+  let lastPage = 0, lastY: number | null = null;
+  for (const t of tokens) {
+    if (t.page !== lastPage) { out += `\n`; lastPage = t.page; lastY = null; }
+    if (lastY !== null && Math.abs(t.bbox.y - lastY) > 3) out += '\n';
+    else if (out && !out.endsWith('\n')) out += ' ';
+    out += t.text;
+    lastY = t.bbox.y;
+  }
+  return out.trim();
+}
+
 /** Extract tokens from a digital PDF. Returns [] for pages with no text layer (rasterized). */
 export async function extractPdfTokens(data: Uint8Array): Promise<Token[]> {
   const doc = await getDocument({ data, useSystemFonts: true }).promise;
