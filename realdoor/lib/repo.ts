@@ -31,19 +31,18 @@ export async function saveDraftFields(sessionId: string, documentId: string, fie
   return stored;
 }
 
-/** Confirm (no value) or correct (new value; original retained). Only draft/corrected rows advance. */
-export async function confirmField(sessionId: string, id: string, correctedValue?: string | number): Promise<void> {
+/** Confirm (no value) or correct (new value; original retained). Returns the field name for auditing. */
+export async function confirmField(sessionId: string, id: string, correctedValue?: string | number): Promise<{ field: string; status: 'confirmed' | 'corrected' }> {
   const key = await dataKey(sessionId);
-  const patch: Record<string, unknown> = { confirmedAt: new Date() };
-  if (correctedValue === undefined) {
-    patch.status = 'confirmed';
-  } else {
-    const [cur] = await db.select().from(profileFields).where(and(eq(profileFields.sessionId, sessionId), eq(profileFields.id, id)));
-    patch.status = 'corrected';
+  const [cur] = await db.select().from(profileFields).where(and(eq(profileFields.sessionId, sessionId), eq(profileFields.id, id)));
+  const status = correctedValue === undefined ? 'confirmed' : 'corrected';
+  const patch: Record<string, unknown> = { confirmedAt: new Date(), status };
+  if (correctedValue !== undefined) {
     patch.originalValueEnc = cur?.valueEnc ?? null;
     patch.valueEnc = encryptField(String(correctedValue), key);
   }
   await db.update(profileFields).set(patch).where(and(eq(profileFields.sessionId, sessionId), eq(profileFields.id, id)));
+  return { field: cur?.field ?? 'unknown', status };
 }
 
 /** THE GATE. All downstream reads route through here; drafts and abstentions never pass. */

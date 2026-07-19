@@ -5,6 +5,8 @@ import { loadManifest, docPath } from '@/lib/pack';
 import { extractPdfTokens, type Token } from '@/lib/ocr/tokens';
 import { extractDocument } from '@/lib/extraction/extract';
 import { saveDraftFields } from '@/lib/repo';
+import { appendAudit } from '@/lib/audit/repo';
+import { allow } from '@/lib/ratelimit';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -18,6 +20,7 @@ export async function POST(req: Request) {
   if (!doc) return NextResponse.json({ error: 'unknown document' }, { status: 400 });
 
   const sessionId = await requireSession();
+  if (!(await allow(sessionId, 'extract'))) return NextResponse.json({ error: 'Too many requests — please wait a moment.' }, { status: 429 });
   const bytes = new Uint8Array(readFileSync(docPath(doc.file_name)));
   // Digital PDFs use the text layer; rasterized (image-only) pages use precomputed OCR tokens.
   let tokens = await extractPdfTokens(bytes);
@@ -32,6 +35,8 @@ export async function POST(req: Request) {
 
   const result = await extractDocument({ documentId, tokens });
   const stored = await saveDraftFields(sessionId, documentId, result.fields);
+  await appendAudit(sessionId, 'extraction_completed', { document_type: doc.document_type, fields: stored.length, source });
+  if (result.injections.length) await appendAudit(sessionId, 'injection_blocked', { count: result.injections.length, categories: result.injections.map((i) => i.category).join(',') });
   return NextResponse.json({
     documentId, documentType: result.documentType, rasterized: doc.rasterized, source,
     injections: result.injections,

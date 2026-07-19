@@ -3,6 +3,8 @@ import { randomBytes } from 'node:crypto';
 import { requireSession } from '@/lib/session';
 import { extractDocument } from '@/lib/extraction/extract';
 import { saveDraftFields } from '@/lib/repo';
+import { appendAudit } from '@/lib/audit/repo';
+import { allow } from '@/lib/ratelimit';
 import type { Token } from '@/lib/ocr/tokens';
 
 export const runtime = 'nodejs';
@@ -38,9 +40,12 @@ export async function POST(req: Request) {
   if (clean.length === 0) return NextResponse.json({ error: 'No usable tokens.' }, { status: 400 });
 
   const sessionId = await requireSession();
+  if (!(await allow(sessionId, 'extract'))) return NextResponse.json({ error: 'Too many requests — please wait a moment.' }, { status: 429 });
   const documentId = `UP-${randomBytes(5).toString('hex')}`;
   const result = await extractDocument({ documentId, tokens: clean });
   const stored = await saveDraftFields(sessionId, documentId, result.fields);
+  await appendAudit(sessionId, 'extraction_completed', { document_type: result.documentType, fields: stored.length, source: clean[0]?.source ?? 'pdf' });
+  if (result.injections.length) await appendAudit(sessionId, 'injection_blocked', { count: result.injections.length, categories: result.injections.map((i) => i.category).join(',') });
   return NextResponse.json({
     documentId, documentType: result.documentType, source: clean[0]?.source ?? 'pdf',
     injections: result.injections,

@@ -2,12 +2,15 @@ import { NextResponse } from 'next/server';
 import { loadRules, citationFor } from '@/lib/rules/corpus';
 import { retrieveRules } from '@/lib/rules/retrieve';
 import { isDecideForMe, buildDeflection } from '@/lib/rules/refusal';
+import { allow, callerFrom } from '@/lib/ratelimit';
 import type { Comparison } from '@/lib/contracts';
 
 export const runtime = 'nodejs';
 const rules = loadRules();
 
 export async function POST(req: Request) {
+  if (!(await allow(callerFrom(req), 'rules', 60, 5000)))
+    return NextResponse.json({ refused: false, abstained: true, answer_markdown: 'Too many requests — please wait a moment.', citations: [] });
   const { question, ctx } = await req.json() as {
     question: string;
     ctx?: { annualIncome?: number; threshold?: number | null; comparison?: Comparison };

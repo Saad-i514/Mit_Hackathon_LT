@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { readFileSync } from 'node:fs';
 import { getSessionId } from '@/lib/session';
 import { getConfirmedFields } from '@/lib/repo';
+import { appendAudit } from '@/lib/audit/repo';
 import { loadManifest } from '@/lib/pack';
 import { annualizeSources, annualIncomeTrace, thresholdForSize, thresholdTrace, compareToThreshold, type MtspSeed, type IncomeSource } from '@/lib/calc';
 import { deriveReadiness } from '@/lib/readiness';
@@ -54,6 +55,8 @@ export async function POST() {
     readiness_status: readiness.status,
     citations: [citation60, citationFor(rules.get('CH-INCOME-001')!)],
   });
+
+  await appendAudit(sessionId, 'calculation_run', { comparison, readiness_status: readiness.status });
 
   return NextResponse.json({
     submission,

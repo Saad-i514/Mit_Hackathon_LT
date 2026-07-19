@@ -3,13 +3,15 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { FileText, MessagesSquare, ClipboardCheck, ShieldCheck, Lock, Menu, X, CircleDot, MapPin } from 'lucide-react';
+import ConsentGate from './ConsentGate';
 
 const NAV = [
   { href: '/profile', n: 1, label: 'Profile', sub: 'Extract & confirm', Icon: FileText },
   { href: '/understand', n: 2, label: 'Understand', sub: 'Rules & citations', Icon: MessagesSquare },
   { href: '/prepare', n: 3, label: 'Prepare', sub: 'Checklist & packet', Icon: ClipboardCheck },
 ];
-const NAMES: Record<string, string> = { '/profile': 'Profile', '/understand': 'Understand', '/prepare': 'Prepare' };
+const MORE = [{ href: '/transparency', label: 'Transparency', sub: 'Registry & audit log', Icon: ShieldCheck }];
+const NAMES: Record<string, string> = { '/profile': 'Profile', '/understand': 'Understand', '/prepare': 'Prepare', '/transparency': 'Transparency' };
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -45,6 +47,22 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             );
           })}
         </ul>
+        <div className="mt-5 px-2 pb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-sand-600">Trust</div>
+        <ul className="space-y-1">
+          {MORE.map(({ href, label, sub, Icon }) => {
+            const active = path === href;
+            return (
+              <li key={href}>
+                <Link href={href} onClick={() => setOpen(false)} aria-current={active ? 'page' : undefined}
+                  className={`group relative flex items-center gap-3 rounded-lg px-3 py-2.5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${active ? 'bg-white/10' : 'hover:bg-white/5'}`}>
+                  {active && <span className="absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r bg-brand" />}
+                  <Icon size={18} className={active ? 'text-brand' : 'text-sand-500 group-hover:text-sand-300'} aria-hidden />
+                  <span className="min-w-0"><span className={`block text-sm font-medium ${active ? 'text-sand-50' : 'text-sand-200'}`}>{label}</span><span className="block text-[11px] text-sand-600">{sub}</span></span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       </nav>
       <div className="border-t border-white/10 px-5 py-4 text-[11px] leading-relaxed text-sand-500">
         <div className="mb-2 flex items-center gap-1.5 text-seal"><ShieldCheck size={13} /><span className="font-medium">Verdict-free</span></div>
@@ -60,6 +78,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen bg-paper">
+      <ConsentGate />
       {/* Desktop sidebar */}
       <aside className="hidden w-64 shrink-0 flex-col bg-ink text-sand-200 md:flex">{nav}</aside>
 
@@ -88,6 +107,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 <Link key={href} href={href} aria-current={active ? 'page' : undefined}
                   className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${active ? 'bg-ink text-sand-50' : 'text-sand-600 hover:bg-sand-100 hover:text-ink'}`}>
                   <span className={`font-mono text-[11px] ${active ? 'text-brand' : 'text-sand-400'}`}>0{n}</span>{label}
+                </Link>
+              );
+            })}
+            {MORE.map(({ href, label }) => {
+              const active = path === href;
+              return (
+                <Link key={href} href={href} aria-current={active ? 'page' : undefined}
+                  className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${active ? 'bg-ink text-sand-50' : 'text-sand-600 hover:bg-sand-100 hover:text-ink'}`}>
+                  <ShieldCheck size={13} className={active ? 'text-brand' : 'text-sand-400'} />{label}
                 </Link>
               );
             })}
