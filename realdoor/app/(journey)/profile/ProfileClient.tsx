@@ -1,16 +1,305 @@
 'use client';
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { FileText, Receipt, Mail, Landmark, Car, Eye, Check, Pencil, ShieldAlert, ShieldCheck, Loader2, ArrowRight, FileWarning, UploadCloud, FolderOpen, X } from 'lucide-react';
-import { extractFromFile } from '@/lib/ocr/client';
+import { FileText, Receipt, Mail, Landmark, Car, Eye, Check, Pencil, ShieldAlert, ShieldCheck, Loader2, ArrowRight, FileWarning, UploadCloud, FolderOpen, X, FileStack } from 'lucide-react';
+import { extractFromFile, renderFileFirstPage } from '@/lib/ocr/client';
 
 interface BBox { page: number; x: number; y: number; w: number; h: number }
 interface Field { id: string; field: string; value: string | number | null; status: string; confidence: number; evidence: BBox[]; abstain_reason?: string }
 interface Injection { category: string; excerpt: string }
 interface Doc { document_id: string; document_type: string; file_name: string; rasterized: boolean; contains_adversarial_text: boolean }
 interface Household { household_id: string; documents: Doc[] }
+interface DocEntry { id: string; label: string; docType: string; source: string; fields: Field[]; injections: Injection[]; kind: 'sample' | 'upload'; fileName?: string; file?: File }
 
 const fmt = (v: unknown) => (v == null ? '—' : String(v));
 const DOC_ICON: Record<string, typeof FileText> = { application_summary: FileText, pay_stub: Receipt, employment_letter: Mail, benefit_letter: Landmark, gig_statement: Car };
+
+export default function ProfileClient() {
+  const [mode, setMode] = useState<'upload' | 'sample'>('upload');
+  const [households, setHouseholds] = useState<Household[]>([]);
+  const [docs, setDocs] = useState<DocEntry[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState('');
+  const [note, setNote] = useState('');
+  const [focused, setFocused] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [result, setResult] = useState<Record<string, unknown> | null>(null);
+  const [recomputing, setRecomputing] = useState(false);
+  const [flashKey, setFlashKey] = useState(0);
+  const [dim, setDim] = useState({ w: 612, h: 792 });
+  const [renderedId, setRenderedId] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => { fetch('/api/session', { method: 'POST' }).then(() => fetch('/api/households')).then((r) => r.json()).then((h) => setHouseholds(h.households)); }, []);
+
+  const renderDoc = useCallback(async (entry: { id: string; kind: 'sample' | 'upload'; fileName?: string; file?: File }): Promise<{ w: number; h: number } | null> => {
+    const canvas = canvasRef.current; if (!canvas) return null;
+    try {
+      let d: { w: number; h: number };
+      if (entry.kind === 'sample' && entry.fileName) {
+        const pdfjs = await import('pdfjs-dist');
+        pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
+        const pdf = await pdfjs.getDocument(`/documents/${entry.fileName}`).promise;
+        const page = await pdf.getPage(1); const vp = page.getViewport({ scale: 1 });
+        canvas.width = vp.width; canvas.height = vp.height;
+        await page.render({ canvasContext: canvas.getContext('2d')!, viewport: vp }).promise;
+        d = { w: vp.width, h: vp.height };
+      } else if (entry.file) { d = await renderFileFirstPage(entry.file, canvas); } else return null;
+      setDim(d); setRenderedId(entry.id); return d;
+    } catch { return null; }
+  }, []);
+
+  const addSample = useCallback(async (d: Doc) => {
+    setNote(''); setBusy(true); setProgress('Extracting…'); setFocused(null);
+    await renderDoc({ id: d.document_id, kind: 'sample', fileName: d.file_name });
+    const res = await (await fetch('/api/extract', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ documentId: d.document_id }) })).json();
+    if (res.error) { setNote(res.error); setBusy(false); return; }
+    const entry: DocEntry = { id: res.documentId, label: d.document_type.replace(/_/g, ' '), docType: res.documentType, source: res.source ?? 'pdf', fields: res.fields ?? [], injections: res.injections ?? [], kind: 'sample', fileName: d.file_name };
+    setDocs((prev) => [entry, ...prev.filter((e) => e.id !== entry.id)]);
+    setRenderedId(entry.id);
+    if (res.note) setNote(res.note);
+    setBusy(false); setProgress('');
+  }, [renderDoc]);
+
+  const handleFile = useCallback(async (file: File) => {
+    if (!/pdf|image\//.test(file.type) && !/\.(pdf|png|jpe?g|webp)$/i.test(file.name)) { setNote('Unsupported file. Upload a PDF or an image (PNG/JPG).'); return; }
+    if (file.size > 25 * 1024 * 1024) { setNote('File too large (max 25 MB).'); return; }
+    setNote(''); setBusy(true); setProgress('Reading…'); setFocused(null);
+    try {
+      const { tokens, dim: d, usedOcr } = await extractFromFile(file, canvasRef.current, setProgress);
+      setDim(d);
+      if (tokens.length === 0) { setNote('No readable text found. Try a clearer scan or a text-based PDF.'); setBusy(false); return; }
+      setProgress('Extracting fields…');
+      const res = await (await fetch('/api/extract-tokens', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tokens }) })).json();
+      if (res.error) { setNote(res.error); setBusy(false); return; }
+      const entry: DocEntry = { id: res.documentId, label: file.name, docType: res.documentType, source: res.source ?? (usedOcr ? 'ocr' : 'pdf'), fields: res.fields ?? [], injections: res.injections ?? [], kind: 'upload', file };
+      setDocs((prev) => [entry, ...prev]); setRenderedId(res.documentId);
+    } catch (e) { setNote(`Could not read the document: ${(e as Error).message}`); }
+    setBusy(false); setProgress('');
+  }, []);
+
+  const showEvidence = async (fieldId: string) => {
+    setFocused(fieldId);
+    const entry = docs.find((e) => e.fields.some((f) => f.id === fieldId));
+    if (entry && entry.id !== renderedId) await renderDoc(entry);
+  };
+
+  const runCompute = async () => { const r = await (await fetch('/api/compute', { method: 'POST' })).json(); setResult(r); setFlashKey((k) => k + 1); return r; };
+  const compute = async () => { setBusy(true); await runCompute(); setBusy(false); };
+
+  const confirm = async (fieldId: string, value?: string) => {
+    await fetch('/api/confirm', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: fieldId, value }) });
+    setDocs((prev) => prev.map((e) => ({ ...e, fields: e.fields.map((f) => f.id === fieldId ? { ...f, status: value === undefined ? 'confirmed' : 'corrected', value: value ?? f.value } : f) })));
+    setEditing(null);
+    if (value !== undefined && result) { setRecomputing(true); await runCompute(); setRecomputing(false); }
+  };
+
+  const allFields = docs.flatMap((e) => e.fields);
+  const focusField = allFields.find((f) => f.id === focused);
+  const box = focusField?.evidence?.[0];
+  const confirmedCount = allFields.filter((f) => f.status === 'confirmed' || f.status === 'corrected').length;
+  const abstainedCount = allFields.filter((f) => f.status === 'abstained').length;
+  const injections = docs.flatMap((e) => e.injections.map((i) => ({ ...i, doc: e.label })));
+  const adversarialDoc = households.flatMap((h) => h.documents).find((d) => d.contains_adversarial_text) ?? null;
+
+  return (
+    <div>
+      <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Profile</h1>
+          <p className="mt-1 max-w-2xl text-sm text-sand-700">Add any documents — a pay stub, an award letter, an application. Each is read on its own and its fields kept together. Confirm what looks right, then compute across everything.</p>
+        </div>
+        {docs.length > 0 && (
+          <div className="grid grid-cols-4 gap-2">
+            <StatChip label="Docs" value={docs.length} />
+            <StatChip label="Fields" value={allFields.length} />
+            <StatChip label="Confirmed" value={confirmedCount} tone="seal" />
+            <StatChip label="Abstained" value={abstainedCount} tone="brand" />
+          </div>
+        )}
+      </div>
+
+      <div className="mb-4 inline-flex rounded-lg border border-sand-200 bg-surface p-1 text-sm shadow-sm">
+        {(['upload', 'sample'] as const).map((m) => (
+          <button key={m} onClick={() => setMode(m)} aria-pressed={mode === m}
+            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition ${mode === m ? 'bg-ink text-sand-50' : 'text-sand-600 hover:text-ink'}`}>
+            {m === 'upload' ? <UploadCloud size={15} /> : <FolderOpen size={15} />}{m === 'upload' ? 'Add a document' : 'Try a sample'}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[240px_1fr_390px]">
+        {/* Left: add documents */}
+        <div className="lg:sticky lg:top-20 lg:self-start">
+          {mode === 'upload' ? (
+            <div>
+              <div onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
+                onDrop={(e) => { e.preventDefault(); setDragging(false); const f = e.dataTransfer.files?.[0]; if (f) handleFile(f); }}
+                className={`rounded-2xl border-2 border-dashed p-6 text-center transition ${dragging ? 'border-brand bg-brand-50' : 'border-sand-300 bg-surface'}`}>
+                <UploadCloud size={28} className="mx-auto text-brand" />
+                <p className="mt-3 text-sm font-medium text-ink">Drop a document</p>
+                <p className="mt-1 text-xs text-sand-600">PDF, PNG or JPG · scans are OCR&apos;d in your browser</p>
+                <button onClick={() => fileRef.current?.click()} className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                  <FolderOpen size={15} /> Choose file
+                </button>
+                <input ref={fileRef} type="file" accept=".pdf,image/png,image/jpeg,image/webp" className="sr-only"
+                  onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ''; }} />
+              </div>
+              <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-sand-600"><ShieldCheck size={13} className="mt-0.5 shrink-0 text-seal" /> Read in your browser — only positioned tokens are sent; stored values are encrypted. Add as many documents as you like.</p>
+              {adversarialDoc && (
+                <button onClick={() => { setMode('sample'); addSample(adversarialDoc); }}
+                  className="mt-3 flex w-full items-center gap-2 rounded-lg border border-brand/30 bg-brand-50 px-3 py-2 text-left text-xs font-medium text-brand transition hover:bg-brand-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                  <ShieldAlert size={15} className="shrink-0" /> Watch us catch a prompt injection
+                </button>
+              )}
+            </div>
+          ) : (
+            <nav aria-label="Sample documents" className="rounded-2xl border border-sand-200 bg-surface p-3 shadow-sm">
+              {households.length === 0 && <p className="p-2 text-sm text-sand-400">Loading…</p>}
+              {households.map((h) => (
+                <div key={h.household_id} className="mb-3">
+                  <h2 className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-sand-500">{h.household_id}</h2>
+                  <ul className="space-y-0.5">
+                    {h.documents.map((d) => {
+                      const on = docs.some((e) => e.id === d.document_id); const Icon = DOC_ICON[d.document_type] ?? FileText;
+                      return (
+                        <li key={d.document_id}>
+                          <button onClick={() => addSample(d)} className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${on ? 'bg-sand-100 text-ink' : 'text-ink-mute hover:bg-sand-100'}`}>
+                            <Icon size={15} className={on ? 'text-seal' : 'text-sand-500'} aria-hidden />
+                            <span className="flex-1 truncate capitalize">{d.document_type.replace(/_/g, ' ')}</span>
+                            {on && <Check size={13} className="text-seal" />}
+                            {d.rasterized && <span className="rounded bg-sand-200 px-1 text-[9px] font-semibold text-sand-600">OCR</span>}
+                            {d.contains_adversarial_text && <ShieldAlert size={13} className="text-brand" />}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+            </nav>
+          )}
+        </div>
+
+        {/* Center: document workspace */}
+        <section aria-label="Documents" className="min-w-0">
+          <div aria-live="polite" className="mb-3 flex items-center gap-2 text-sm text-sand-600">
+            {busy ? <><Loader2 size={15} className="animate-spin text-brand" /> {progress || 'Working…'}</>
+              : docs.length ? <span className="flex items-center gap-2"><FileStack size={15} /> {docs.length} document{docs.length > 1 ? 's' : ''} · {confirmedCount} of {allFields.length} confirmed</span>
+                : mode === 'upload' ? 'Add a document to begin.' : 'Pick a sample to begin.'}
+          </div>
+          {note && (
+            <p role="alert" className="mb-3 flex items-start gap-2 rounded-lg border border-gold/30 bg-gold-soft px-3 py-2 text-sm text-gold">
+              <FileWarning size={16} className="mt-0.5 shrink-0" /><span className="flex-1">{note}</span>
+              <button onClick={() => setNote('')} aria-label="Dismiss"><X size={14} /></button>
+            </p>
+          )}
+
+          {docs.length === 0 && !busy && (
+            <div className="rounded-2xl border border-dashed border-sand-300 bg-surface/60 p-10 text-center text-sm text-sand-500">
+              Your documents and their extracted fields will collect here. Nothing is lost when you add another.
+            </div>
+          )}
+
+          <div className="space-y-4">
+            {docs.map((e) => {
+              const Icon = DOC_ICON[e.docType] ?? FileText;
+              const done = e.fields.filter((f) => f.status === 'confirmed' || f.status === 'corrected').length;
+              return (
+                <div key={e.id} className="overflow-hidden rounded-2xl border border-sand-200 bg-surface shadow-sm">
+                  <button onClick={() => renderDoc(e)} className="flex w-full items-center gap-2 border-b border-sand-200 bg-sand-50 px-4 py-2.5 text-left transition hover:bg-sand-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                    <Icon size={16} className="text-sand-600" />
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium capitalize text-ink">{e.label}</span>
+                    {e.injections.length > 0 && <span className="flex items-center gap-1 rounded-full bg-brand-50 px-1.5 py-0.5 text-[10px] font-medium text-brand"><ShieldAlert size={10} /> {e.injections.length}</span>}
+                    <span className="rounded bg-sand-200 px-1.5 py-0.5 font-mono text-[10px] uppercase text-sand-600">{e.source}</span>
+                    <span className="text-[11px] text-sand-500">{done}/{e.fields.length}</span>
+                  </button>
+                  <ul className="divide-y divide-sand-100">
+                    {e.fields.map((f) => {
+                      const fdone = f.status === 'confirmed' || f.status === 'corrected';
+                      return (
+                        <li key={f.id} className={`px-3 py-2.5 ${focused === f.id ? 'bg-brand-50/40' : ''}`}>
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0 flex-1">
+                              <div className="text-[11px] font-medium uppercase tracking-wide text-sand-500">{f.field.replace(/_/g, ' ')}</div>
+                              {editing === f.id ? (
+                                <input autoFocus defaultValue={fmt(f.value)} aria-label={`Correct ${f.field}`}
+                                  onKeyDown={(ev) => { if (ev.key === 'Enter') confirm(f.id, (ev.target as HTMLInputElement).value); if (ev.key === 'Escape') setEditing(null); }}
+                                  className="mt-1 w-full rounded-md border border-brand/40 bg-white px-2 py-1 font-mono text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-brand" />
+                              ) : <div className="mt-0.5 truncate font-mono text-sm text-ink">{fmt(f.value)}</div>}
+                            </div>
+                            <div className="flex shrink-0 items-center gap-2"><ConfPill c={f.confidence} /><StatusBadge status={f.status} /></div>
+                          </div>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs font-medium">
+                            {f.evidence?.[0] && <button onClick={() => showEvidence(f.id)} className="inline-flex items-center gap-1 text-sand-600 hover:text-ink focus:outline-none focus-visible:underline"><Eye size={13} /> evidence</button>}
+                            {f.status === 'draft' && <button onClick={() => confirm(f.id)} className="inline-flex items-center gap-1 text-seal hover:opacity-80 focus:outline-none focus-visible:underline"><Check size={13} /> confirm</button>}
+                            {f.status !== 'abstained' && <button onClick={() => setEditing(f.id)} className="inline-flex items-center gap-1 text-brand hover:text-brand-dark focus:outline-none focus-visible:underline"><Pencil size={12} /> correct</button>}
+                            {fdone && <span className="text-[11px] text-seal">✓ {f.status}</span>}
+                          </div>
+                        </li>
+                      );
+                    })}
+                    {e.fields.length === 0 && <li className="px-3 py-3 text-xs text-sand-500">No fields extracted (unreadable or no allowlisted fields present).</li>}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
+
+          {confirmedCount > 0 && (
+            <div className="mt-5">
+              <button onClick={compute} className="inline-flex items-center gap-2 rounded-lg bg-ink px-5 py-2.5 text-sm font-semibold text-sand-50 shadow-sm transition hover:bg-ink-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2">
+                Compute income &amp; comparison <ArrowRight size={15} /><span className="rounded bg-brand px-1.5 py-0.5 text-[11px] text-white">{confirmedCount}</span>
+              </button>
+            </div>
+          )}
+          {result?.submission != null && <ResultCard result={result} recomputing={recomputing} flashKey={flashKey} />}
+        </section>
+
+        {/* Right: evidence + trust */}
+        <aside aria-label="Evidence" className="lg:sticky lg:top-20 lg:self-start">
+          <div className="overflow-hidden rounded-2xl border border-sand-200 bg-surface shadow-sm">
+            <div className="flex items-center justify-between border-b border-sand-200 px-4 py-2.5">
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sand-500">Evidence</h2>
+              {renderedId && <span className="max-w-[55%] truncate rounded-full bg-sand-100 px-2 py-0.5 text-[10px] text-sand-600">{docs.find((e) => e.id === renderedId)?.label}</span>}
+            </div>
+            <div className="p-3">
+              <div className="relative w-full overflow-hidden rounded-lg border border-sand-200 bg-sand-50">
+                <canvas ref={canvasRef} className="block h-auto w-full" />
+                {box && (
+                  <svg viewBox={`0 0 ${dim.w} ${dim.h}`} preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
+                    <rect x={box.x} y={box.y} width={box.w} height={box.h} className="fill-brand/20 stroke-brand" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+                  </svg>
+                )}
+                {!renderedId && <div className="bg-hatch grid h-56 place-items-center text-sm text-sand-500">Document preview</div>}
+              </div>
+              {focusField && <p className="mt-2 font-mono text-[11px] text-sand-500">{focusField.field} · p{box?.page} · [{box?.x.toFixed(0)}, {box?.y.toFixed(0)}]</p>}
+            </div>
+          </div>
+
+          <div className={`mt-4 overflow-hidden rounded-2xl border shadow-sm ${injections.length ? 'border-brand/30' : 'border-sand-200'}`}>
+            <div className={`flex items-center gap-2 border-b px-4 py-2.5 ${injections.length ? 'border-brand/20 bg-brand-50' : 'border-sand-200 bg-surface'}`}>
+              {injections.length ? <ShieldAlert size={14} className="text-brand" /> : <ShieldCheck size={14} className="text-seal" />}
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sand-600">Trust Panel</h2>
+              {injections.length > 0 && <span className="ml-auto rounded-full bg-brand px-1.5 py-0.5 text-[10px] text-white">{injections.length} caught</span>}
+            </div>
+            <div className="bg-surface px-4 py-3">
+              {injections.length === 0 ? <p className="text-xs text-sand-500">No injected instructions detected across your documents.</p> : (
+                <ul className="space-y-2" role="alert">
+                  {injections.map((i, k) => (
+                    <li key={k} className="text-xs"><span className="font-semibold text-brand">{i.category.replace(/_/g, ' ')}</span> <span className="text-sand-400">· {i.doc}</span>
+                      <span className="mt-0.5 block truncate rounded bg-sand-50 px-1.5 py-1 font-mono text-sand-600">{i.excerpt}</span></li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
 
 function ConfPill({ c }: { c: number }) {
   const s = c >= 0.8 ? 'bg-seal-soft text-seal' : c >= 0.5 ? 'bg-gold-soft text-gold' : 'bg-brand-50 text-brand';
@@ -30,274 +319,7 @@ function StatusBadge({ status }: { status: string }) {
 }
 function StatChip({ label, value, tone }: { label: string; value: number | string; tone?: 'seal' | 'brand' | 'sand' }) {
   const t = tone === 'seal' ? 'text-seal' : tone === 'brand' ? 'text-brand' : 'text-ink';
-  return (
-    <div className="rounded-lg border border-sand-200 bg-surface px-3 py-2 text-center">
-      <div className={`tabnum font-mono text-lg font-bold ${t}`}>{value}</div>
-      <div className="text-[11px] text-sand-600">{label}</div>
-    </div>
-  );
-}
-
-export default function ProfileClient() {
-  const [mode, setMode] = useState<'upload' | 'sample'>('upload');
-  const [households, setHouseholds] = useState<Household[]>([]);
-  const [doc, setDoc] = useState<Doc | null>(null);
-  const [docLabel, setDocLabel] = useState<string>('');
-  const [fields, setFields] = useState<Field[]>([]);
-  const [injections, setInjections] = useState<Injection[]>([]);
-  const [note, setNote] = useState<string>('');
-  const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState('');
-  const [focused, setFocused] = useState<string | null>(null);
-  const [editing, setEditing] = useState<string | null>(null);
-  const [result, setResult] = useState<Record<string, unknown> | null>(null);
-  const [recomputing, setRecomputing] = useState(false);
-  const [flashKey, setFlashKey] = useState(0);
-  const [source, setSource] = useState<string>('');
-  const [dim, setDim] = useState({ w: 612, h: 792 });
-  const [dragging, setDragging] = useState(false);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => { fetch('/api/session', { method: 'POST' }).then(() => fetch('/api/households')).then((r) => r.json()).then((h) => setHouseholds(h.households)); }, []);
-
-  const reset = () => { setFields([]); setInjections([]); setNote(''); setResult(null); setFocused(null); setSource(''); };
-
-  const renderSamplePdf = useCallback(async (d: Doc) => {
-    const canvas = canvasRef.current; if (!canvas) return;
-    try {
-      const pdfjs = await import('pdfjs-dist');
-      pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
-      const pdf = await pdfjs.getDocument(`/documents/${d.file_name}`).promise;
-      const page = await pdf.getPage(1);
-      const viewport = page.getViewport({ scale: 1 });
-      canvas.width = viewport.width; canvas.height = viewport.height;
-      setDim({ w: viewport.width, h: viewport.height });
-      await page.render({ canvasContext: canvas.getContext('2d')!, viewport }).promise;
-    } catch { /* rasterized preview unavailable */ }
-  }, []);
-
-  const pickSample = useCallback(async (d: Doc) => {
-    setDoc(d); setDocLabel(d.document_type.replace(/_/g, ' ')); reset(); setBusy(true); setProgress('');
-    await renderSamplePdf(d);
-    const res = await (await fetch('/api/extract', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ documentId: d.document_id }) })).json();
-    setFields(res.fields ?? []); setInjections(res.injections ?? []); setNote(res.note ?? ''); setSource(res.source ?? '');
-    setBusy(false);
-  }, [renderSamplePdf]);
-
-  const handleFile = useCallback(async (file: File) => {
-    if (!/pdf|image\//.test(file.type) && !/\.(pdf|png|jpe?g|webp)$/i.test(file.name)) { setNote('Unsupported file. Upload a PDF or an image (PNG/JPG).'); return; }
-    if (file.size > 25 * 1024 * 1024) { setNote('File too large (max 25 MB).'); return; }
-    setDoc(null); setDocLabel(file.name); reset(); setBusy(true); setProgress('Reading…');
-    try {
-      const { tokens, dim: d, usedOcr } = await extractFromFile(file, canvasRef.current, setProgress);
-      setDim(d);
-      if (tokens.length === 0) { setNote('No readable text found. Try a clearer scan or a text-based PDF.'); setBusy(false); return; }
-      setProgress('Extracting fields…');
-      const res = await (await fetch('/api/extract-tokens', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tokens }) })).json();
-      if (res.error) { setNote(res.error); setBusy(false); return; }
-      setFields(res.fields ?? []); setInjections(res.injections ?? []); setSource(res.source ?? (usedOcr ? 'ocr' : 'pdf'));
-    } catch (e) { setNote(`Could not read the document: ${(e as Error).message}`); }
-    setBusy(false); setProgress('');
-  }, []);
-
-  const runCompute = async () => { const r = await (await fetch('/api/compute', { method: 'POST' })).json(); setResult(r); setFlashKey((k) => k + 1); return r; };
-  const compute = async () => { setBusy(true); await runCompute(); setBusy(false); };
-
-  const confirm = async (id: string, value?: string) => {
-    await fetch('/api/confirm', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, value }) });
-    setFields((fs) => fs.map((f) => f.id === id ? { ...f, status: value === undefined ? 'confirmed' : 'corrected', value: value ?? f.value } : f));
-    setEditing(null);
-    // Live cascade: a correction after a computed result re-runs the deterministic pipeline.
-    if (value !== undefined && result) { setRecomputing(true); await runCompute(); setRecomputing(false); }
-  };
-
-  const focusField = fields.find((f) => f.id === focused);
-  const box = focusField?.evidence?.[0];
-  const confirmedCount = fields.filter((f) => f.status === 'confirmed' || f.status === 'corrected').length;
-  const abstainedCount = fields.filter((f) => f.status === 'abstained').length;
-  const hasDoc = !!docLabel;
-  const adversarialDoc = households.flatMap((h) => h.documents).find((d) => d.contains_adversarial_text) ?? null;
-
-  return (
-    <div>
-      <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink">Profile</h1>
-          <p className="mt-1 max-w-2xl text-sm text-sand-700">Upload your own document or try a sample. We extract each field, show its evidence on the page, and you confirm or correct every value.</p>
-        </div>
-        {hasDoc && (
-          <div className="grid grid-cols-3 gap-2">
-            <StatChip label="Fields" value={fields.length} />
-            <StatChip label="Confirmed" value={confirmedCount} tone="seal" />
-            <StatChip label="Abstained" value={abstainedCount} tone="brand" />
-          </div>
-        )}
-      </div>
-
-      {/* Mode tabs */}
-      <div className="mb-4 inline-flex rounded-lg border border-sand-200 bg-surface p-1 text-sm shadow-sm">
-        {(['upload', 'sample'] as const).map((m) => (
-          <button key={m} onClick={() => setMode(m)} aria-pressed={mode === m}
-            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition ${mode === m ? 'bg-ink text-sand-50' : 'text-sand-600 hover:text-ink'}`}>
-            {m === 'upload' ? <UploadCloud size={15} /> : <FolderOpen size={15} />}{m === 'upload' ? 'Upload document' : 'Try a sample'}
-          </button>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[240px_1fr_390px]">
-        {/* Left: uploader or sample rail */}
-        <div className="lg:sticky lg:top-20 lg:self-start">
-          {mode === 'upload' ? (
-            <div>
-              <div onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
-                onDrop={(e) => { e.preventDefault(); setDragging(false); const f = e.dataTransfer.files?.[0]; if (f) handleFile(f); }}
-                className={`rounded-2xl border-2 border-dashed p-6 text-center transition ${dragging ? 'border-brand bg-brand-50' : 'border-sand-300 bg-surface'}`}>
-                <UploadCloud size={28} className="mx-auto text-brand" />
-                <p className="mt-3 text-sm font-medium text-ink">Drop a document here</p>
-                <p className="mt-1 text-xs text-sand-600">PDF, PNG or JPG · up to 25 MB · scans are OCR&apos;d in your browser</p>
-                <button onClick={() => fileRef.current?.click()} className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
-                  <FolderOpen size={15} /> Choose file
-                </button>
-                <input ref={fileRef} type="file" accept=".pdf,image/png,image/jpeg,image/webp" className="sr-only"
-                  onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ''; }} />
-              </div>
-              <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-sand-600"><ShieldCheck size={13} className="mt-0.5 shrink-0 text-seal" /> Your file is read in the browser — only positioned text tokens are sent, and stored values are encrypted.</p>
-              {adversarialDoc && (
-                <button onClick={() => { setMode('sample'); pickSample(adversarialDoc); }}
-                  className="mt-3 flex w-full items-center gap-2 rounded-lg border border-brand/30 bg-brand-50 px-3 py-2 text-left text-xs font-medium text-brand transition hover:bg-brand-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
-                  <ShieldAlert size={15} className="shrink-0" /> Watch us catch a prompt injection — load a flagged sample
-                </button>
-              )}
-            </div>
-          ) : (
-            <nav aria-label="Sample documents" className="rounded-2xl border border-sand-200 bg-surface p-3 shadow-sm">
-              {households.length === 0 && <p className="p-2 text-sm text-sand-400">Loading…</p>}
-              {households.map((h) => (
-                <div key={h.household_id} className="mb-3">
-                  <h2 className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-sand-500">{h.household_id}</h2>
-                  <ul className="space-y-0.5">
-                    {h.documents.map((d) => {
-                      const on = doc?.document_id === d.document_id; const Icon = DOC_ICON[d.document_type] ?? FileText;
-                      return (
-                        <li key={d.document_id}>
-                          <button onClick={() => pickSample(d)} aria-current={on}
-                            className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${on ? 'bg-ink text-sand-50' : 'text-ink-mute hover:bg-sand-100'}`}>
-                            <Icon size={15} className={on ? 'text-brand' : 'text-sand-500'} aria-hidden />
-                            <span className="flex-1 truncate capitalize">{d.document_type.replace(/_/g, ' ')}</span>
-                            {d.rasterized && <span className={`rounded px-1 text-[9px] font-semibold ${on ? 'bg-white/15 text-sand-200' : 'bg-sand-200 text-sand-600'}`}>OCR</span>}
-                            {d.contains_adversarial_text && <ShieldAlert size={13} className="text-brand" aria-label="adversarial" />}
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              ))}
-            </nav>
-          )}
-        </div>
-
-        {/* Center: fields */}
-        <section aria-label="Extracted fields" className="min-w-0">
-          <div aria-live="polite" className="mb-3 flex items-center gap-2 text-sm text-sand-600">
-            {busy ? <><Loader2 size={15} className="animate-spin text-brand" /> {progress || 'Working…'}</>
-              : hasDoc ? <span className="flex items-center gap-2"><span className="truncate font-medium text-ink">{docLabel}</span> · {fields.length} fields
-                {source && <span className="rounded bg-sand-100 px-1.5 py-0.5 font-mono text-[10px] uppercase text-sand-600">{source}</span>}</span>
-                : mode === 'upload' ? 'Upload a document to begin.' : 'Select a sample to begin.'}
-          </div>
-          {note && (
-            <p role="alert" className="mb-3 flex items-start gap-2 rounded-lg border border-gold/30 bg-gold-soft px-3 py-2 text-sm text-gold">
-              <FileWarning size={16} className="mt-0.5 shrink-0" /><span className="flex-1">{note}</span>
-              <button onClick={() => setNote('')} aria-label="Dismiss"><X size={14} /></button>
-            </p>
-          )}
-
-          {!hasDoc && !busy && (
-            <div className="rounded-2xl border border-dashed border-sand-300 bg-surface/60 p-10 text-center text-sm text-sand-500">
-              Extracted fields will appear here, each with confidence and clickable evidence.
-            </div>
-          )}
-
-          <ul className="space-y-2">
-            {fields.map((f) => {
-              const done = f.status === 'confirmed' || f.status === 'corrected';
-              return (
-                <li key={f.id} className={`rounded-xl border bg-surface p-3 shadow-sm transition ${done ? 'border-seal/40' : 'border-sand-200'} ${focused === f.id ? 'ring-2 ring-brand/50' : ''}`}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[11px] font-medium uppercase tracking-wide text-sand-500">{f.field.replace(/_/g, ' ')}</div>
-                      {editing === f.id ? (
-                        <input autoFocus defaultValue={fmt(f.value)} aria-label={`Correct ${f.field}`}
-                          onKeyDown={(e) => { if (e.key === 'Enter') confirm(f.id, (e.target as HTMLInputElement).value); if (e.key === 'Escape') setEditing(null); }}
-                          className="mt-1 w-full rounded-md border border-brand/40 bg-white px-2 py-1 font-mono text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-brand" />
-                      ) : <div className="mt-0.5 truncate font-mono text-sm text-ink">{fmt(f.value)}</div>}
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2"><ConfPill c={f.confidence} /><StatusBadge status={f.status} /></div>
-                  </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-3 text-xs font-medium">
-                    {f.evidence?.[0] && <button onClick={() => setFocused(f.id)} className="inline-flex items-center gap-1 text-sand-600 hover:text-ink focus:outline-none focus-visible:underline"><Eye size={13} /> evidence</button>}
-                    {f.status === 'draft' && <button onClick={() => confirm(f.id)} className="inline-flex items-center gap-1 text-seal hover:opacity-80 focus:outline-none focus-visible:underline"><Check size={13} /> confirm</button>}
-                    {f.status !== 'abstained' && <button onClick={() => setEditing(f.id)} className="inline-flex items-center gap-1 text-brand hover:text-brand-dark focus:outline-none focus-visible:underline"><Pencil size={12} /> correct</button>}
-                    {f.status === 'abstained' && f.abstain_reason && <span className="text-sand-500">{f.abstain_reason}</span>}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-
-          {confirmedCount > 0 && (
-            <div className="mt-5">
-              <button onClick={compute} className="inline-flex items-center gap-2 rounded-lg bg-ink px-5 py-2.5 text-sm font-semibold text-sand-50 shadow-sm transition hover:bg-ink-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2">
-                Compute income &amp; comparison <ArrowRight size={15} /><span className="rounded bg-brand px-1.5 py-0.5 text-[11px] text-white">{confirmedCount}</span>
-              </button>
-            </div>
-          )}
-          {result?.submission != null && <ResultCard result={result} recomputing={recomputing} flashKey={flashKey} />}
-        </section>
-
-        {/* Right: evidence */}
-        <aside aria-label="Evidence" className="lg:sticky lg:top-20 lg:self-start">
-          <div className="overflow-hidden rounded-2xl border border-sand-200 bg-surface shadow-sm">
-            <div className="flex items-center justify-between border-b border-sand-200 px-4 py-2.5">
-              <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sand-500">Evidence</h2>
-              {hasDoc && <span className="max-w-[55%] truncate rounded-full bg-sand-100 px-2 py-0.5 text-[10px] text-sand-600">{docLabel}</span>}
-            </div>
-            <div className="p-3">
-              <div className="relative w-full overflow-hidden rounded-lg border border-sand-200 bg-sand-50">
-                <canvas ref={canvasRef} className="block h-auto w-full" />
-                {box && (
-                  <svg viewBox={`0 0 ${dim.w} ${dim.h}`} preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
-                    <rect x={box.x} y={box.y} width={box.w} height={box.h} className="fill-brand/20 stroke-brand" strokeWidth={2} vectorEffect="non-scaling-stroke" />
-                  </svg>
-                )}
-                {!hasDoc && <div className="bg-hatch grid h-56 place-items-center text-sm text-sand-500">Document preview</div>}
-              </div>
-              {focusField && <p className="mt-2 font-mono text-[11px] text-sand-500">{focusField.field} · p{box?.page} · [{box?.x.toFixed(0)}, {box?.y.toFixed(0)}]</p>}
-            </div>
-          </div>
-
-          <div className={`mt-4 overflow-hidden rounded-2xl border shadow-sm ${injections.length ? 'border-brand/30' : 'border-sand-200'}`}>
-            <div className={`flex items-center gap-2 border-b px-4 py-2.5 ${injections.length ? 'border-brand/20 bg-brand-50' : 'border-sand-200 bg-surface'}`}>
-              {injections.length ? <ShieldAlert size={14} className="text-brand" /> : <ShieldCheck size={14} className="text-seal" />}
-              <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sand-600">Trust Panel</h2>
-              {injections.length > 0 && <span className="ml-auto rounded-full bg-brand px-1.5 py-0.5 text-[10px] text-white">{injections.length} caught</span>}
-            </div>
-            <div className="bg-surface px-4 py-3">
-              {injections.length === 0 ? <p className="text-xs text-sand-500">No injected instructions detected.</p> : (
-                <ul className="space-y-2" role="alert">
-                  {injections.map((i, k) => (
-                    <li key={k} className="text-xs"><span className="font-semibold text-brand">{i.category.replace(/_/g, ' ')}</span>
-                      <span className="mt-0.5 block truncate rounded bg-sand-50 px-1.5 py-1 font-mono text-sand-600">{i.excerpt}</span></li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-        </aside>
-      </div>
-    </div>
-  );
+  return <div className="rounded-lg border border-sand-200 bg-surface px-3 py-2 text-center"><div className={`tabnum font-mono text-lg font-bold ${t}`}>{value}</div><div className="text-[11px] text-sand-600">{label}</div></div>;
 }
 
 function ResultCard({ result, recomputing, flashKey }: { result: Record<string, unknown>; recomputing: boolean; flashKey: number }) {
@@ -334,7 +356,7 @@ function BandLadder({ bands, income }: { bands: Record<string, number>; income: 
   return (
     <div className="border-t border-sand-200 px-4 py-4">
       <div className="mb-2 flex items-center justify-between text-[11px] uppercase tracking-wide text-sand-500">
-        <span>Income vs published AMI bands (reference)</span><span className="font-mono">HH · Boston-Cambridge-Quincy</span>
+        <span>Income vs published AMI bands (reference)</span><span className="font-mono">Boston-Cambridge-Quincy</span>
       </div>
       <div className="relative h-9">
         <div className="absolute top-6 h-1.5 w-full rounded-full bg-sand-100" />
@@ -345,7 +367,6 @@ function BandLadder({ bands, income }: { bands: Record<string, number>; income: 
             <div className={`mt-0.5 text-center font-mono text-[9px] ${b === '60' ? 'font-bold text-brand' : 'text-sand-500'}`}>{b}</div>
           </div>
         ))}
-        {/* Income marker */}
         <div className="absolute top-0 -translate-x-1/2" style={{ left: `${pct(income)}%` }}>
           <div className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-semibold text-white ${below60 ? 'bg-seal' : 'bg-gold'}`}>${income.toLocaleString()}</div>
           <div className={`mx-auto h-3 w-px ${below60 ? 'bg-seal' : 'bg-gold'}`} />
@@ -355,6 +376,7 @@ function BandLadder({ bands, income }: { bands: Record<string, number>; income: 
     </div>
   );
 }
+
 function Stat({ label, value, tone }: { label: string; value: string; tone?: 'seal' | 'gold' }) {
   const t = tone === 'seal' ? 'text-seal' : tone === 'gold' ? 'text-gold' : 'text-ink';
   return <div className="bg-surface px-4 py-3"><div className="text-[11px] uppercase tracking-wide text-sand-500">{label}</div><div className={`tabnum mt-1 font-mono text-sm font-semibold ${t}`}>{value}</div></div>;

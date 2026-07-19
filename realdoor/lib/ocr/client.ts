@@ -32,6 +32,28 @@ export async function extractFromFile(file: File, canvas: HTMLCanvasElement | nu
   return isPdf ? fromPdf(await file.arrayBuffer(), canvas, onProgress) : fromImage(file, canvas, onProgress);
 }
 
+/** Render page 1 of an already-processed file to a canvas — no OCR — for re-showing evidence. */
+export async function renderFileFirstPage(file: File, canvas: HTMLCanvasElement): Promise<{ w: number; h: number }> {
+  const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+  if (isPdf) {
+    const pdfjs = await import('pdfjs-dist');
+    pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
+    const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    const page = await pdf.getPage(1);
+    const vp = page.getViewport({ scale: 1 });
+    canvas.width = vp.width; canvas.height = vp.height;
+    await page.render({ canvasContext: canvas.getContext('2d')!, viewport: vp }).promise;
+    return { w: vp.width, h: vp.height };
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await loadImage(url);
+    canvas.width = img.width; canvas.height = img.height;
+    canvas.getContext('2d')!.drawImage(img, 0, 0);
+    return { w: img.width, h: img.height };
+  } finally { URL.revokeObjectURL(url); }
+}
+
 async function fromPdf(buf: ArrayBuffer, canvas: HTMLCanvasElement | null, onProgress: Progress): Promise<ExtractResult> {
   const pdfjs = await import('pdfjs-dist');
   pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
