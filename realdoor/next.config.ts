@@ -1,9 +1,17 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
-  // pdfjs-dist / tesseract.js are imported client-side only (ssr: false) per BUILD-SPEC Part 7.
   // pdfjs-dist must not be bundled by Next or its worker path breaks; load it from node_modules.
   serverExternalPackages: ['@neondatabase/serverless', 'pdfjs-dist'],
+  // API routes read these frozen data files at runtime — bundle them into the serverless functions.
+  outputFileTracingIncludes: {
+    '/api/**': [
+      './db/seed/**',
+      './vendor/starter-pack/realdoor-hackathon-starter-pack/synthetic_documents/**',
+      './vendor/starter-pack/realdoor-hackathon-starter-pack/evaluation/**',
+      './vendor/starter-pack/realdoor-hackathon-starter-pack/rules/**',
+    ],
+  },
 };
 
 export default nextConfig;
