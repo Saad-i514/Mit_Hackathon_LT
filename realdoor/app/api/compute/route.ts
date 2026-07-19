@@ -1,0 +1,64 @@
+import { NextResponse } from 'next/server';
+import { readFileSync } from 'node:fs';
+import { getSessionId } from '@/lib/session';
+import { getConfirmedFields } from '@/lib/repo';
+import { loadManifest } from '@/lib/pack';
+import { annualizeSources, annualIncomeTrace, thresholdForSize, thresholdTrace, compareToThreshold, type MtspSeed, type IncomeSource } from '@/lib/calc';
+import { deriveReadiness } from '@/lib/readiness';
+import { isCurrent } from '@/lib/readiness';
+import { loadRules, citationFor } from '@/lib/rules/corpus';
+import { SubmissionSchema } from '@/lib/contracts';
+import type { PayFrequency } from '@/lib/config';
+
+export const runtime = 'nodejs';
+
+const seed = JSON.parse(readFileSync('db/seed/mtsp-2026-boston-quincy.json', 'utf8')) as MtspSeed;
+const rules = loadRules();
+
+export async function POST() {
+  const sessionId = await getSessionId();
+  if (!sessionId) return NextResponse.json({ error: 'no session' }, { status: 401 });
+
+  const confirmed = await getConfirmedFields(sessionId);   // ← THE GATE (confirmed/corrected only)
+  if (confirmed.length === 0) {
+    return NextResponse.json({ error: 'no confirmed fields yet — confirm values before computing' }, { status: 409 });
+  }
+  const typeOf = new Map(loadManifest().map((d) => [d.document_id, d.document_type]));
+
+  // Group confirmed fields by document, then derive documented recurring income sources.
+  const byDoc = new Map<string, Map<string, string>>();
+  for (const c of confirmed) {
+    if (!byDoc.has(c.documentId)) byDoc.set(c.documentId, new Map());
+    if (c.value != null) byDoc.get(c.documentId)!.set(c.field, c.value);
+  }
+
+  const sources: IncomeSource[] = [];
+  let employmentLetterExpired = false;
+  let householdSize = NaN;
+  for (const [docId, f] of byDoc) {
+    if (f.has('household_size')) householdSize = Number(f.get('household_size'));
+    if (f.has('gross_pay') && f.has('pay_frequency')) sources.push({ amount: Number(f.get('gross_pay')), frequency: f.get('pay_frequency') as PayFrequency });
+    if (f.has('monthly_benefit')) sources.push({ amount: Number(f.get('monthly_benefit')), frequency: 'monthly' });
+    if (typeOf.get(docId) === 'employment_letter' && f.has('document_date') && !isCurrent(f.get('document_date')!)) employmentLetterExpired = true;
+  }
+
+  const annual = annualizeSources(sources);
+  const threshold = thresholdForSize(seed, householdSize);
+  const comparison = compareToThreshold(annual, threshold);
+  const readiness = deriveReadiness({ payStubTotalsConflict: false, gigIncomeUncorroborated: false, employmentLetterExpired });
+  const household_id = [...byDoc.keys()][0]?.slice(0, 6) ?? 'HH-UNKNOWN';
+
+  const citation60 = citationFor(rules.get('HUD-MTSP-002')!);
+  const submission = SubmissionSchema.parse({
+    household_id, annualized_income: annual, comparison,
+    readiness_status: readiness.status,
+    citations: [citation60, citationFor(rules.get('CH-INCOME-001')!)],
+  });
+
+  return NextResponse.json({
+    submission,
+    review_reasons: readiness.reasons,
+    traces: [annualIncomeTrace(sources), thresholdTrace(seed, householdSize, citation60)],
+    household_size: householdSize,
+  });
+}

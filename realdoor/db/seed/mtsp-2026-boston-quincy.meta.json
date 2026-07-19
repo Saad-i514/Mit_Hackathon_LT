@@ -1,0 +1,11 @@
+{
+  "extracted_at": "2026-07-18T19:23:19.231Z",
+  "source_file": "vendor/starter-pack/realdoor-hackathon-starter-pack/data/mtsp_2026_boston_cambridge_quincy.csv",
+  "source_sha256": "4189e758b0ef129644b075e0a95f353998c49b5f25dffcd047b87062366961db",
+  "rows": 8,
+  "verification": {
+    "file": "db/seed/mtsp-2026-boston.json",
+    "verified": true,
+    "diffs": []
+  }
+}

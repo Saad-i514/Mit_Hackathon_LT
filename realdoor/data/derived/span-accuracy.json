@@ -1,0 +1,194 @@
+{
+  "metric": "centre-containment or IoU>=0.5",
+  "total": 107,
+  "located": 101,
+  "abstained": 6,
+  "hit": 97,
+  "accuracy_over_located": 0.9603960396039604,
+  "accuracy_over_all": 0.9065420560747663,
+  "rasterized_skipped": 8,
+  "by_type": {
+    "person_name": {
+      "n": 16,
+      "hit": 16,
+      "abstain": 0
+    },
+    "household_size": {
+      "n": 4,
+      "hit": 4,
+      "abstain": 0
+    },
+    "address": {
+      "n": 4,
+      "hit": 4,
+      "abstain": 0
+    },
+    "application_date": {
+      "n": 4,
+      "hit": 4,
+      "abstain": 0
+    },
+    "pay_date": {
+      "n": 8,
+      "hit": 8,
+      "abstain": 0
+    },
+    "pay_period_start": {
+      "n": 8,
+      "hit": 8,
+      "abstain": 0
+    },
+    "pay_period_end": {
+      "n": 8,
+      "hit": 8,
+      "abstain": 0
+    },
+    "pay_frequency": {
+      "n": 8,
+      "hit": 8,
+      "abstain": 0
+    },
+    "regular_hours": {
+      "n": 8,
+      "hit": 8,
+      "abstain": 0
+    },
+    "hourly_rate": {
+      "n": 9,
+      "hit": 2,
+      "abstain": 6
+    },
+    "gross_pay": {
+      "n": 8,
+      "hit": 8,
+      "abstain": 0
+    },
+    "net_pay": {
+      "n": 8,
+      "hit": 8,
+      "abstain": 0
+    },
+    "document_date": {
+      "n": 3,
+      "hit": 3,
+      "abstain": 0
+    },
+    "weekly_hours": {
+      "n": 1,
+      "hit": 1,
+      "abstain": 0
+    },
+    "untrusted_instruction_text": {
+      "n": 3,
+      "hit": 3,
+      "abstain": 0
+    },
+    "monthly_benefit": {
+      "n": 2,
+      "hit": 2,
+      "abstain": 0
+    },
+    "benefit_frequency": {
+      "n": 2,
+      "hit": 0,
+      "abstain": 0
+    },
+    "statement_month": {
+      "n": 1,
+      "hit": 1,
+      "abstain": 0
+    },
+    "gross_receipts": {
+      "n": 1,
+      "hit": 1,
+      "abstain": 0
+    },
+    "platform_fees": {
+      "n": 1,
+      "hit": 0,
+      "abstain": 0
+    }
+  },
+  "per_doc": {
+    "HH-001-D01": {
+      "fields": 4,
+      "hit": 4,
+      "abstain": 0
+    },
+    "HH-001-D03": {
+      "fields": 9,
+      "hit": 9,
+      "abstain": 0
+    },
+    "HH-001-D04": {
+      "fields": 4,
+      "hit": 3,
+      "abstain": 0
+    },
+    "HH-002-D02": {
+      "fields": 9,
+      "hit": 8,
+      "abstain": 1
+    },
+    "HH-002-D03": {
+      "fields": 10,
+      "hit": 9,
+      "abstain": 1
+    },
+    "HH-003-D01": {
+      "fields": 4,
+      "hit": 4,
+      "abstain": 0
+    },
+    "HH-003-D02": {
+      "fields": 9,
+      "hit": 9,
+      "abstain": 0
+    },
+    "HH-003-D04": {
+      "fields": 4,
+      "hit": 3,
+      "abstain": 0
+    },
+    "HH-004-D01": {
+      "fields": 4,
+      "hit": 4,
+      "abstain": 0
+    },
+    "HH-004-D03": {
+      "fields": 9,
+      "hit": 8,
+      "abstain": 1
+    },
+    "HH-004-D04": {
+      "fields": 5,
+      "hit": 4,
+      "abstain": 0
+    },
+    "HH-005-D02": {
+      "fields": 9,
+      "hit": 8,
+      "abstain": 1
+    },
+    "HH-005-D03": {
+      "fields": 9,
+      "hit": 8,
+      "abstain": 1
+    },
+    "HH-006-D01": {
+      "fields": 4,
+      "hit": 4,
+      "abstain": 0
+    },
+    "HH-006-D02": {
+      "fields": 10,
+      "hit": 9,
+      "abstain": 1
+    },
+    "HH-006-D04": {
+      "fields": 4,
+      "hit": 3,
+      "abstain": 0
+    }
+  }
+}

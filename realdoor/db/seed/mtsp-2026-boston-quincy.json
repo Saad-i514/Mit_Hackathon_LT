@@ -1,0 +1,54 @@
+{
+  "hud_area": "Boston-Cambridge-Quincy, MA-NH HMFA",
+  "state": "MA",
+  "fiscal_year": 2026,
+  "effective_date": "2026-05-01",
+  "median_family_income": 164600,
+  "core_challenge_band": 60,
+  "source_pdf_page": 130,
+  "source_url": "https://www.huduser.gov/portal/datasets/mtsp/mtsp26/HERA-Income-Limits-Report-FY26.pdf",
+  "seed_source": "pack CSV (frozen challenge values) — mtsp_2026_boston_cambridge_quincy.csv",
+  "verified_against_primary_hud_xlsx": true,
+  "byHouseholdSize": {
+    "1": {
+      "50": 60000,
+      "60": 72000,
+      "threshold": 72000
+    },
+    "2": {
+      "50": 68600,
+      "60": 82320,
+      "threshold": 82320
+    },
+    "3": {
+      "50": 77150,
+      "60": 92580,
+      "threshold": 92580
+    },
+    "4": {
+      "50": 85700,
+      "60": 102840,
+      "threshold": 102840
+    },
+    "5": {
+      "50": 92600,
+      "60": 111120,
+      "threshold": 111120
+    },
+    "6": {
+      "50": 99450,
+      "60": 119340,
+      "threshold": 119340
+    },
+    "7": {
+      "50": 106300,
+      "60": 127560,
+      "threshold": 127560
+    },
+    "8": {
+      "50": 113150,
+      "60": 135780,
+      "threshold": 135780
+    }
+  }
+}
