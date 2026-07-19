@@ -31,18 +31,23 @@ This isn't enforced by prompting — it's **structurally impossible**:
 
 A three-stage journey plus a transparency console:
 
-- **① Profile** — Add any documents (PDF / image; scans are OCR'd in the browser). Each is read on its
-  own; fields are extracted with a confidence score and a **click-to-source evidence box** on the page.
-  You confirm or correct every value before anything downstream can use it. Multi-document workspace
-  that persists across navigation.
+- **① Profile** — Add any documents (PDF / image, or **snap one with the camera**; scans are OCR'd in the
+  browser). Each is read on its own; fields are extracted with a confidence score and a **click-to-source
+  evidence box** — with a live **provenance thread** drawn from the field to its spot on the page. You
+  confirm or correct every value before anything downstream can use it. A **guided completeness meter**
+  always names the single next action, and a **plain-English summary** restates the result without ever
+  stating a verdict. Multi-document workspace that persists across navigation.
 - **② Understand** — Ask about LIHTC / Section 42. Answers are composed by GPT-5.4 **grounded only in a
-  frozen 11-rule corpus**, cited by `rule_id` with effective dates. "Decide for me" questions are
-  **deflected**, never answered.
-- **③ Prepare** — A readiness checklist (present / missing / expired against a 60-day currency rule),
+  frozen 11-rule corpus** (keyword retrieval → cited generation), cited by `rule_id` with effective
+  dates. "Decide for me" questions are **deflected**, never answered — in **English *and* Spanish**.
+- **③ Prepare** — A readiness checklist (present / missing / **expired against the 60-day currency rule**),
   a what-if income explorer, and a renter-controlled **packet** (PDF + JSON) — download only, **no send
   path exists anywhere in the codebase.**
-- **Transparency** — A published feature registry (every feature, its purpose, `is_protected_trait: false`)
-  and a **tamper-evident audit ledger** you can verify live.
+- **Transparency** — A **confidence-calibration report** (ECE across every extracted field), a published
+  feature registry (every feature, its purpose, `is_protected_trait: false`), and a **tamper-evident
+  audit ledger** you can verify live.
+- **Fully bilingual (EN / ES)** — every page, tooltip, and result string translates live, and jargon
+  carries a plain-language glossary tooltip. Interactive toast notifications surface every action.
 
 ---
 
@@ -53,8 +58,8 @@ A three-stage journey plus a transparency console:
 | Field extraction (16 digital gold docs) | **100% precision · 100% recall** |
 | Span-Locator accuracy (evidence boxes) | **96%** (IoU / centre-containment vs gold) |
 | Rules-retrieval recall@3 (36 gold Q&A) | **≥ 80%** |
-| Adversarial suite | **24 tests / 12 categories** pass |
-| Automated tests | **78 passing** (Vitest) · `tsc` strict clean |
+| Adversarial suite | **25 tests / 12 categories** pass |
+| Automated tests | **85 passing** (Vitest) · `tsc` strict clean |
 | Deterministic outputs | reproduce the pack gold (e.g. HH-001 → `$56,316 · below_or_equal · READY_TO_REVIEW`) |
 
 ---
@@ -71,7 +76,8 @@ VERCEL FUNCTIONS (Next.js, runtime=nodejs)
         → 2 passes → agreement signal → Span Locator (value → bbox, or ABSTAIN)
   ╔═══ CONFIRMATION GATE — status IN ('confirmed','corrected') or no read ═══╗
   /api/compute   → DETERMINISTIC CALCULATOR (pure TS, zero LLM)
-  /api/rules     → keyword retrieve over 11 rules → GPT-5.4 composer / deflection
+                   income × threshold + 60-day freshness on EVERY doc → READY / NEEDS_REVIEW
+  /api/rules     → keyword retrieve over 11 rules → GPT-5.4 composer / deflection (EN + ES)
   /api/audit     → hash-chained, append-only ledger (verify)
 NEON POSTGRES (field-level AES-256-GCM)
   sessions │ profile_fields │ audit_events (hash chain + trigger) │ feature_registry
@@ -85,6 +91,7 @@ NEON POSTGRES (field-level AES-256-GCM)
 
 - **Framework:** Next.js 15 (App Router) · React 19 · TypeScript (strict)
 - **Styling:** Tailwind CSS v4 · lucide-react icons
+- **i18n:** custom EN/ES dictionary + `useLang()` hook — the entire app (not just the landing page) is bilingual
 - **AI:** OpenAI **GPT-5.4-mini** (extraction) · **GPT-5.4** (rules composer) — raw SDK, no agent framework
 - **Data:** Neon Postgres + Drizzle ORM (`@neondatabase/serverless`)
 - **Docs/OCR:** `pdfjs-dist` (text layer) · `tesseract.js` (OCR) · `@napi-rs/canvas` (offline OCR precompute) · `pdf-lib` (packet)
@@ -98,13 +105,16 @@ NEON POSTGRES (field-level AES-256-GCM)
 realdoor/
 ├─ app/
 │  ├─ (journey)/{profile,understand,prepare,transparency}/   # UI stages + shell
+│  ├─ (journey)/{AppShell,ConsentGate,CameraCapture,        # shell + interactive widgets
+│  │             ProvenanceThread,Term}.tsx
 │  └─ api/{session,extract,extract-tokens,confirm,compute,   # route handlers
 │          checklist,fields,workspace,rules,audit,consent}/
 ├─ lib/
 │  ├─ contracts.ts        # Zod schemas: field allowlist, SubmissionSchema, etc.
 │  ├─ config.ts           # frozen constants (models, dates, frequencies)
 │  ├─ calc/               # deterministic calculator (ported from starter/calculate.py)
-│  ├─ readiness/          # READY vs NEEDS_REVIEW + freshness
+│  ├─ readiness/          # READY vs NEEDS_REVIEW + 60-day freshness on every required doc
+│  ├─ i18n.ts             # EN/ES dictionary + useLang() hook (whole-app translation)
 │  ├─ extraction/         # OpenAI extraction pipeline + span locator
 │  ├─ ocr/                # pdfjs tokens, browser client extraction, span geometry
 │  ├─ rules/              # corpus Map, keyword retrieval, refusal, composer
@@ -112,7 +122,7 @@ realdoor/
 │  ├─ audit/, crypto/, registry/, repo.ts, session.ts, ratelimit.ts
 ├─ db/  schema.ts · migrations/ · seed/            # Drizzle + frozen seeds (MTSP, rules, OCR tokens)
 ├─ scripts/  prepare-seed · prepare-corpus · validate-data · prepare-ocr · gen-*
-├─ tests/  unit/ · integration/ · adversarial/    # 78 Vitest tests
+├─ tests/  unit/ · integration/ · adversarial/    # 85 Vitest tests
 ├─ vendor/starter-pack/                            # organizer pack (pristine, checksum-verified)
 └─ public/{documents,samples}/                     # sample + test PDFs
 ```
@@ -163,7 +173,7 @@ npm run dev        # http://localhost:3000
 |---|---|
 | `npm run dev` / `build` / `start` | Next.js dev / production build / serve |
 | `npm run typecheck` | `tsc --noEmit` (strict) |
-| `npm test` | Vitest suite (78 tests) |
+| `npm test` | Vitest suite (85 tests) |
 | `npm run prepare:seed` | Pack CSV → frozen income-limit seed (cross-verified vs primary HUD xlsx) |
 | `npm run prepare:corpus` | Reference PDFs → chunks (optional "learn more" layer) |
 | `npm run validate:data` | Assert seed ↔ rule corpus ↔ gold checklists all agree |
@@ -176,7 +186,7 @@ npm run dev        # http://localhost:3000
 
 ```bash
 npm test          # unit (calc, span, crypto, audit, safety), integration (gold, rules,
-                  # span-locator), adversarial (24 tests / 12 categories)
+                  # span-locator), adversarial (25 tests / 12 categories)
 ```
 
 Try the live app with the bundled synthetic documents:
@@ -200,6 +210,9 @@ Expected end-to-end: pay stub + application → **$57,200 · below_or_equal · R
   payloads carry field **names/counts only**, never values.
 - **Minimal retention** — uploaded files never leave the browser; only allowlisted fields persist;
   name/address stay out of logs and default **off** in the packet.
+- **Honors the published limits** — the 60-day currency rule is enforced on **every** required document
+  (an expired pay stub, letter, or application → `NEEDS_REVIEW`, never `READY`), and households outside
+  the published 1–8 income table route to human review. The system never scores past the data it's given.
 - **No send path** — the packet is download-only. `nodemailer` is not a dependency — grep for it.
 
 ---
