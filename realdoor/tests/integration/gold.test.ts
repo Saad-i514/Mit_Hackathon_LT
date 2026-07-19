@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { thresholdForSize, compareToThreshold, type MtspSeed } from '../../lib/calc';
-import { deriveReadiness, isExpired, isCurrent, type ReadinessFindings } from '../../lib/readiness';
+import { deriveReadiness, isExpired, isCurrent, representativeDate, type ReadinessFindings } from '../../lib/readiness';
 
 const PACK = 'vendor/starter-pack/realdoor-hackathon-starter-pack';
 const seed = JSON.parse(readFileSync('db/seed/mtsp-2026-boston-quincy.json', 'utf8')) as MtspSeed;
@@ -37,6 +37,14 @@ describe('freshness uses real gold dates (cutoff 2026-05-19)', () => {
   it('HH-001 employment letter (2026-07-06) is current', () => {
     expect(isCurrent(employmentLetterDate('HH-001')!)).toBe(true);
   });
+  it('representativeDate takes the most recent dated field, ignores pay_period_start', () => {
+    const stub = new Map([['pay_period_start', '2026-01-01'], ['pay_period_end', '2026-06-23'], ['pay_date', '2026-06-27']]);
+    expect(representativeDate(stub)).toBe('2026-06-27');
+    expect(isCurrent(representativeDate(stub)!)).toBe(true);
+    const oldStub = new Map([['pay_date', '2026-03-01'], ['pay_period_end', '2026-03-08']]);
+    expect(isExpired(representativeDate(oldStub)!)).toBe(true);
+    expect(representativeDate(new Map([['gross_pay', '2000']]))).toBeUndefined(); // no date → can't assess
+  });
 });
 
 describe('readiness reasoning matches gold status + reasons', () => {
@@ -47,10 +55,17 @@ describe('readiness reasoning matches gold status + reasons', () => {
         payStubTotalsConflict: CONFLICT_HH.has(hh.household_id),
         gigIncomeUncorroborated: GIG_HH.has(hh.household_id),
         employmentLetterExpired: letterDate !== undefined && isExpired(letterDate),
+        otherDocumentExpired: false, // no gold household has a stale non-employment document
       };
       const got = deriveReadiness(findings);
       expect(got.status).toBe(hh.expected_readiness_status);
       expect(got.reasons.sort()).toEqual([...hh.expected_review_reasons].sort());
     });
   }
+
+  it('a stale non-employment document forces NEEDS_REVIEW with DOCUMENT_EXPIRED', () => {
+    const got = deriveReadiness({ payStubTotalsConflict: false, gigIncomeUncorroborated: false, employmentLetterExpired: false, otherDocumentExpired: true });
+    expect(got.status).toBe('NEEDS_REVIEW');
+    expect(got.reasons).toContain('DOCUMENT_EXPIRED');
+  });
 });

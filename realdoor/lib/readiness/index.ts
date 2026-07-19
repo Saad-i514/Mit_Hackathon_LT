@@ -12,11 +12,22 @@ export function isCurrent(documentDate: string): boolean {
 }
 export const isExpired = (documentDate: string) => !isCurrent(documentDate);
 
+// The date fields that establish a document's currency, most-recent wins. pay_period_start is
+// deliberately excluded (it's the earliest date on a stub, not how recent the stub is).
+const DATE_FIELDS = ['pay_date', 'pay_period_end', 'document_date', 'application_date'] as const;
+
+/** The most recent ISO date on a document, or undefined when none was extracted (can't assess). */
+export function representativeDate(fields: Map<string, string>): string | undefined {
+  const dates = DATE_FIELDS.map((k) => fields.get(k)).filter((v): v is string => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v));
+  return dates.length ? dates.reduce((a, b) => (a > b ? a : b)) : undefined;
+}
+
 /** Findings surfaced by extraction/consistency checks that drive a NEEDS_REVIEW. */
 export interface ReadinessFindings {
   payStubTotalsConflict: boolean;         // HH-002: overtime variance, stub totals disagree
   gigIncomeUncorroborated: boolean;       // HH-004: gig statement with no corroborating document
   employmentLetterExpired: boolean;       // HH-005: employment letter older than the cutoff
+  otherDocumentExpired: boolean;          // CH-READINESS-001: any other required doc past the cutoff
 }
 
 export function deriveReviewReasons(f: ReadinessFindings): ReviewReason[] {
@@ -24,6 +35,7 @@ export function deriveReviewReasons(f: ReadinessFindings): ReviewReason[] {
   if (f.payStubTotalsConflict) reasons.push('PAY_STUB_TOTAL_CONFLICT');
   if (f.gigIncomeUncorroborated) reasons.push('GIG_INCOME_UNCORROBORATED');
   if (f.employmentLetterExpired) reasons.push('EMPLOYMENT_LETTER_EXPIRED');
+  if (f.otherDocumentExpired) reasons.push('DOCUMENT_EXPIRED');
   return reasons;
 }
 

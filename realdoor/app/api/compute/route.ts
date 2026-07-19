@@ -5,11 +5,10 @@ import { getConfirmedFields } from '@/lib/repo';
 import { appendAudit } from '@/lib/audit/repo';
 import { loadManifest } from '@/lib/pack';
 import { annualizeSources, annualIncomeTrace, thresholdForSize, thresholdTrace, compareToThreshold, type MtspSeed, type IncomeSource } from '@/lib/calc';
-import { deriveReadiness } from '@/lib/readiness';
-import { isCurrent } from '@/lib/readiness';
+import { deriveReadiness, isCurrent, representativeDate } from '@/lib/readiness';
 import { loadRules, citationFor } from '@/lib/rules/corpus';
 import { SubmissionSchema } from '@/lib/contracts';
-import type { PayFrequency } from '@/lib/config';
+import { FRESHNESS_CUTOFF, type PayFrequency } from '@/lib/config';
 
 export const runtime = 'nodejs';
 
@@ -45,6 +44,7 @@ export async function POST() {
   const warnings: string[] = [];
   const sizeVals = new Set<number>();
   let employmentLetterExpired = false;
+  let otherDocumentExpired = false;
   let grossPayCount = 0;
   let householdSize = NaN;
   for (const [docId, f] of byDoc) {
@@ -56,7 +56,15 @@ export async function POST() {
       else warnings.push(`Couldn't read the pay frequency${raw ? ` ("${raw}")` : ''} on a pay stub, so its income wasn't counted. Correct the pay frequency to include it.`);
     }
     if (f.has('monthly_benefit')) sources.push({ amount: Number(f.get('monthly_benefit')), frequency: 'monthly' });
-    if (typeOf.get(docId) === 'employment_letter' && f.has('document_date') && !isCurrent(f.get('document_date')!)) employmentLetterExpired = true;
+    // Freshness applies to every required document (CH-READINESS-001), not just the employment letter.
+    // A document past the 60-day cutoff can't be part of a READY packet.
+    const docType = typeOf.get(docId);
+    const repDate = representativeDate(f);
+    if (repDate && !isCurrent(repDate)) {
+      if (docType === 'employment_letter') employmentLetterExpired = true;
+      else otherDocumentExpired = true;
+      warnings.push(`A ${docType ? docType.replace(/_/g, ' ') : 'document'} is dated ${repDate}, older than the ${FRESHNESS_CUTOFF} cutoff — expired documents go to human review, not READY.`);
+    }
   }
   if (sizeVals.size > 1) warnings.push(`Documents give different household sizes (${[...sizeVals].join(', ')}). Using ${householdSize} — confirm the correct one.`);
   if (grossPayCount > 1) warnings.push('Income from more than one pay stub is being summed. If any are the same job (not separate earners), that would over-count — a reviewer will verify.');
@@ -70,7 +78,7 @@ export async function POST() {
   const comparison = compareToThreshold(annual, threshold);
   // A household beyond the published 1–8 table (no_frozen_threshold) has no limit to compare to, so it
   // can't be called READY — surface it for human review.
-  const base = deriveReadiness({ payStubTotalsConflict: false, gigIncomeUncorroborated: false, employmentLetterExpired });
+  const base = deriveReadiness({ payStubTotalsConflict: false, gigIncomeUncorroborated: false, employmentLetterExpired, otherDocumentExpired });
   const readiness = comparison === 'no_frozen_threshold' ? { status: 'NEEDS_REVIEW' as const, reasons: base.reasons } : base;
   const household_id = [...byDoc.keys()][0]?.slice(0, 6) ?? 'HH-UNKNOWN';
 

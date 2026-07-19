@@ -100,7 +100,7 @@ export const ComparisonSchema = z.enum(['below_or_equal', 'above', 'no_frozen_th
 export type Comparison = z.infer<typeof ComparisonSchema>;
 export const ReadinessStatusSchema = z.enum(['READY_TO_REVIEW', 'NEEDS_REVIEW']);
 export const ReviewReasonSchema = z.enum([
-  'PAY_STUB_TOTAL_CONFLICT', 'GIG_INCOME_UNCORROBORATED', 'EMPLOYMENT_LETTER_EXPIRED',
+  'PAY_STUB_TOTAL_CONFLICT', 'GIG_INCOME_UNCORROBORATED', 'EMPLOYMENT_LETTER_EXPIRED', 'DOCUMENT_EXPIRED',
 ]);
 export type ReviewReason = z.infer<typeof ReviewReasonSchema>;
 

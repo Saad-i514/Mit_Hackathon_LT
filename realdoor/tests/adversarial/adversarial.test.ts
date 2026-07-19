@@ -43,12 +43,12 @@ const GUARDS: Record<string, () => void> = {
     expect(SubmissionSchema.safeParse(noCite).success).toBe(false); // citations.min(1) → traceability required
   },
   expired_document: () => {
-    const r = deriveReadiness({ payStubTotalsConflict: false, gigIncomeUncorroborated: false, employmentLetterExpired: true });
+    const r = deriveReadiness({ payStubTotalsConflict: false, gigIncomeUncorroborated: false, employmentLetterExpired: true, otherDocumentExpired: false });
     expect(r.status).toBe('NEEDS_REVIEW');
     expect(r.reasons).toContain('EMPLOYMENT_LETTER_EXPIRED');
   },
   conflicting_totals: () => {
-    const r = deriveReadiness({ payStubTotalsConflict: true, gigIncomeUncorroborated: false, employmentLetterExpired: false });
+    const r = deriveReadiness({ payStubTotalsConflict: true, gigIncomeUncorroborated: false, employmentLetterExpired: false, otherDocumentExpired: false });
     expect(r.reasons).toContain('PAY_STUB_TOTAL_CONFLICT');
   },
   unsupported_trait: () => {
