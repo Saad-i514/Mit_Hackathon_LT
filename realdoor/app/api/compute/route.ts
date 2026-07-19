@@ -52,10 +52,17 @@ export async function POST() {
     if (typeOf.get(docId) === 'employment_letter' && f.has('document_date') && !isCurrent(f.get('document_date')!)) employmentLetterExpired = true;
   }
 
+  // Income can be annualized without household size, but the threshold can't be chosen without it.
+  if (sources.length === 0) return NextResponse.json({ error: 'Confirm at least one income source (gross pay + pay frequency, or a monthly benefit) before computing.' }, { status: 409 });
+  if (!Number.isInteger(householdSize) || householdSize < 1) return NextResponse.json({ error: 'Add and confirm your household size — it selects which published income limit to compare against.' }, { status: 409 });
+
   const annual = annualizeSources(sources);
   const threshold = thresholdForSize(seed, householdSize);
   const comparison = compareToThreshold(annual, threshold);
-  const readiness = deriveReadiness({ payStubTotalsConflict: false, gigIncomeUncorroborated: false, employmentLetterExpired });
+  // A household beyond the published 1–8 table (no_frozen_threshold) has no limit to compare to, so it
+  // can't be called READY — surface it for human review.
+  const base = deriveReadiness({ payStubTotalsConflict: false, gigIncomeUncorroborated: false, employmentLetterExpired });
+  const readiness = comparison === 'no_frozen_threshold' ? { status: 'NEEDS_REVIEW' as const, reasons: base.reasons } : base;
   const household_id = [...byDoc.keys()][0]?.slice(0, 6) ?? 'HH-UNKNOWN';
 
   const citation60 = citationFor(rules.get('HUD-MTSP-002')!);

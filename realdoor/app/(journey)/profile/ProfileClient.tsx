@@ -105,7 +105,11 @@ export default function ProfileClient() {
     if (entry && entry.id !== renderedId) await renderDoc(entry);
   };
 
-  const runCompute = async () => { const r = await (await fetch('/api/compute', { method: 'POST' })).json(); setResult(r); setFlashKey((k) => k + 1); return r; };
+  const runCompute = async () => {
+    const r = await (await fetch('/api/compute', { method: 'POST' })).json();
+    if (r.error) { setNote(r.error); setResult(null); return r; }
+    setResult(r); setFlashKey((k) => k + 1); return r;
+  };
   const compute = async () => { setBusy(true); await runCompute(); setBusy(false); };
 
   const confirm = async (fieldId: string, value?: string) => {
@@ -459,7 +463,7 @@ function PlainEnglish({ result }: { result: Record<string, unknown> }) {
     <div className="mx-4 mt-4 rounded-xl border border-sand-200 bg-paper p-4">
       <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-sand-500"><MessageSquareText size={13} className="text-brand" /> In plain English</div>
       {s.comparison === 'no_frozen_threshold' ? (
-        <p className="text-sm leading-relaxed text-ink-soft">The published table doesn’t cover a household of {size ?? 'this size'}, so there’s no 60% <Term k="threshold">limit</Term> to compare against. A housing authority reviews cases outside the table.</p>
+        <p className="text-sm leading-relaxed text-ink-soft">The published table only covers households of 1–8, so there’s no 60% <Term k="threshold">limit</Term> for a household of {size ?? 'this size'}. This case goes to <b>human review</b> — a housing authority handles households outside the table.</p>
       ) : (
         <p className="text-sm leading-relaxed text-ink-soft">
           Your documented annual income is <b className="font-mono">${income.toLocaleString()}</b>. The published 60% <Term k="threshold">limit</Term> for a household of {size} is <b className="font-mono">${(threshold ?? 0).toLocaleString()}</b>. Your income is <b>{s.comparison === 'below_or_equal' ? 'at or below' : 'above'}</b> that number. This is a <Term k="comparison">comparison</Term> to a published figure — <b>a housing authority makes the final decision.</b>
