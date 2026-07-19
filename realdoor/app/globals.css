@@ -1,16 +1,30 @@
 @import "tailwindcss";
 
-/* Case File design tokens — BUILD-SPEC Phase 7 */
+/* Light, modern design system. Inter for text, JetBrains Mono for figures. */
 @theme {
-  --color-ink: #12100E;
-  --color-paper: #EDE6D8;
-  --color-slate: #1E1B17;
-  --color-stamp: #B23A2E;
-  --color-seal: #2F6F5E;
-  --color-rule: #8A7F6B;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jbmono), ui-monospace, "SFMono-Regular", monospace;
+}
+
+html {
+  color-scheme: light;
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--color-ink);
-  color: var(--color-paper);
+  background: #f8fafc;
+  color: #0f172a;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Soft dotted background texture for depth. */
+.bg-grid {
+  background-image: radial-gradient(#e2e8f0 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
