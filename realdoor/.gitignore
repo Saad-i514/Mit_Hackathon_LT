@@ -8,3 +8,5 @@ next-env.d.ts
 data/derived/embedding-cache.json
 __pycache__/
 *.pyc
+
+.vercel
