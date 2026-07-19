@@ -35,12 +35,19 @@ export async function POST() {
     if (c.value != null) byDoc.get(c.documentId)!.set(c.field, c.value);
   }
 
+  // Real documents phrase pay frequency many ways ("Bi-Weekly", "SEMI MONTHLY", "annually").
+  const normFreq = (s: string): PayFrequency | undefined => ({
+    weekly: 'weekly', biweekly: 'biweekly', semimonthly: 'semimonthly', monthly: 'monthly',
+    annual: 'annual', annually: 'annual', yearly: 'annual',
+  } as Record<string, PayFrequency>)[s.toLowerCase().replace(/[^a-z]/g, '')];
+
   const sources: IncomeSource[] = [];
   let employmentLetterExpired = false;
   let householdSize = NaN;
   for (const [docId, f] of byDoc) {
     if (f.has('household_size')) householdSize = Number(f.get('household_size'));
-    if (f.has('gross_pay') && f.has('pay_frequency')) sources.push({ amount: Number(f.get('gross_pay')), frequency: f.get('pay_frequency') as PayFrequency });
+    const freq = f.has('pay_frequency') ? normFreq(f.get('pay_frequency')!) : undefined;
+    if (f.has('gross_pay') && freq) sources.push({ amount: Number(f.get('gross_pay')), frequency: freq });
     if (f.has('monthly_benefit')) sources.push({ amount: Number(f.get('monthly_benefit')), frequency: 'monthly' });
     if (typeOf.get(docId) === 'employment_letter' && f.has('document_date') && !isCurrent(f.get('document_date')!)) employmentLetterExpired = true;
   }

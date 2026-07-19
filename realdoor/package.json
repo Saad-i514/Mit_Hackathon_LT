@@ -16,6 +16,7 @@
     "prepare:seed": "tsx scripts/prepare-seed.ts",
     "prepare:ocr": "tsx scripts/prepare-ocr.ts",
     "gen:icon": "tsx scripts/gen-icon.ts",
+    "gen:sample": "tsx scripts/gen-sample.ts",
     "verify:hud-xlsx": "tsx scripts/prepare-mtsp.ts",
     "prepare:corpus": "tsx scripts/prepare-corpus.ts",
     "validate:data": "tsx scripts/validate-data.ts"
