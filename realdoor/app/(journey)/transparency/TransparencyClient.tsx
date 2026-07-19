@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { FEATURE_REGISTRY } from '@/lib/registry/features';
-import { ShieldCheck, CheckCircle2, XCircle, Lock, Ban, ScanLine, Layers, RefreshCw, FileCheck2, Trash2, Loader2 } from 'lucide-react';
+import { ShieldCheck, CheckCircle2, XCircle, Lock, Ban, ScanLine, Layers, RefreshCw, FileCheck2, Trash2, Loader2, Gauge } from 'lucide-react';
+import calibration from '@/db/seed/calibration.json';
 
 interface Ev { seq: number; event_type: string; payload: Record<string, unknown>; hash: string; prev_hash: string; created_at: string }
 interface Audit { events: Ev[]; result: { valid: boolean; reason?: string; brokenAt?: number } }
@@ -45,6 +46,35 @@ export default function TransparencyClient() {
           </div>
         ))}
       </div>
+
+      {/* Confidence calibration */}
+      <section className="mt-8">
+        <h2 className="mb-1 flex items-center gap-2 text-lg font-semibold text-ink"><Gauge size={18} className="text-brand" /> Confidence calibration</h2>
+        <p className="mb-3 text-sm text-sand-600">We measured whether our per-field confidence matches reality across {calibration.n} extracted fields. A low ECE means confidence tracks accuracy — the system isn’t overconfident.</p>
+        <div className="grid gap-px overflow-hidden rounded-2xl border border-sand-200 bg-sand-200 sm:grid-cols-3">
+          <div className="bg-surface px-4 py-3"><div className="text-[11px] uppercase tracking-wide text-sand-500">Expected calibration error</div><div className="tabnum mt-1 font-mono text-lg font-bold text-seal">{calibration.ece}</div></div>
+          <div className="bg-surface px-4 py-3"><div className="text-[11px] uppercase tracking-wide text-sand-500">Accuracy</div><div className="tabnum mt-1 font-mono text-lg font-bold text-ink">{(calibration.overall_accuracy * 100).toFixed(1)}%</div></div>
+          <div className="bg-surface px-4 py-3"><div className="text-[11px] uppercase tracking-wide text-sand-500">Fields measured</div><div className="tabnum mt-1 font-mono text-lg font-bold text-ink">{calibration.n}</div></div>
+        </div>
+        <div className="mt-3 overflow-x-auto rounded-2xl border border-sand-200 bg-surface shadow-sm">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-sand-200 bg-sand-50 text-[11px] uppercase tracking-wide text-sand-500">
+              <tr><th className="px-4 py-2.5 font-semibold">Confidence bin</th><th className="px-4 py-2.5 font-semibold">Fields</th><th className="px-4 py-2.5 font-semibold">Mean confidence</th><th className="px-4 py-2.5 font-semibold">Actual accuracy</th></tr>
+            </thead>
+            <tbody className="divide-y divide-sand-100">
+              {calibration.bins.map((b) => (
+                <tr key={b.range}>
+                  <td className="px-4 py-2.5 font-mono text-xs">{b.range}</td>
+                  <td className="px-4 py-2.5 tabnum">{b.count}</td>
+                  <td className="px-4 py-2.5 tabnum font-mono">{(b.confidence * 100).toFixed(1)}%</td>
+                  <td className="px-4 py-2.5"><span className="inline-flex items-center gap-2"><span className="h-1.5 w-24 rounded-full bg-sand-100"><span className="block h-full rounded-full bg-seal" style={{ width: `${b.accuracy * 100}%` }} /></span><span className="tabnum font-mono text-xs">{(b.accuracy * 100).toFixed(1)}%</span></span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-2 text-xs text-sand-500">Measured offline against the gold field set. ECE = Σ (bin share × |accuracy − confidence|). Lower is better; 0 is perfect.</p>
+      </section>
 
       {/* Feature registry */}
       <section className="mt-8">

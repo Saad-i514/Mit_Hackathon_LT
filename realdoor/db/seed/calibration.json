@@ -1,0 +1,20 @@
+{
+  "n": 160,
+  "ece": 0.0044,
+  "overall_accuracy": 0.9938,
+  "bins": [
+    {
+      "range": "40–60%",
+      "count": 1,
+      "confidence": 0.48,
+      "accuracy": 1
+    },
+    {
+      "range": "80–100%",
+      "count": 159,
+      "confidence": 0.993,
+      "accuracy": 0.994
+    }
+  ],
+  "computed_at": "2026-07-19T07:47:33.730Z"
+}

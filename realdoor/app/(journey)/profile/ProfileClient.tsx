@@ -4,6 +4,7 @@ import { FileText, Receipt, Mail, Landmark, Car, Eye, Check, Pencil, ShieldAlert
 import { extractFromFile, renderFileFirstPage } from '@/lib/ocr/client';
 import Term from '../Term';
 import CameraCapture from '../CameraCapture';
+import ProvenanceThread from '../ProvenanceThread';
 
 interface BBox { page: number; x: number; y: number; w: number; h: number }
 interface Field { id: string; field: string; value: string | number | null; status: string; confidence: number; evidence: BBox[]; abstain_reason?: string }
@@ -129,6 +130,7 @@ export default function ProfileClient() {
   return (
     <div>
       {camera && <CameraCapture onCapture={(f) => { setCamera(false); handleFile(f); }} onClose={() => setCamera(false)} />}
+      <ProvenanceThread fieldId={focused} box={box} dim={dim} canvasRef={canvasRef} />
       <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-ink">Profile</h1>
@@ -250,7 +252,7 @@ export default function ProfileClient() {
                     {e.fields.map((f) => {
                       const fdone = f.status === 'confirmed' || f.status === 'corrected';
                       return (
-                        <li key={f.id} className={`px-3 py-2.5 ${focused === f.id ? 'bg-brand-50/40' : ''}`}>
+                        <li key={f.id} data-fieldrow={f.id} className={`px-3 py-2.5 ${focused === f.id ? 'bg-brand-50/40' : ''}`}>
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0 flex-1">
                               <div className="text-[11px] font-medium uppercase tracking-wide text-sand-500">{f.field.replace(/_/g, ' ')}</div>
@@ -375,6 +377,15 @@ function ResultCard({ result, recomputing, flashKey }: { result: Record<string, 
         {reasons.length > 0 && <div className="mb-2 text-xs font-medium text-gold">Review: {reasons.join(', ')}</div>}
         <div className="font-mono text-[11px] text-sand-500">cite: {s.citations.map((c) => c.rule_id).join(' · ')}</div>
         <p className="mt-2 text-xs text-sand-600">A comparison to a published number, not an eligibility decision. Only the property or housing authority can determine eligibility.</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5 border-t border-sand-200 bg-paper px-4 py-2.5">
+        <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-sand-500">How it’s computed</span>
+        {['income sources', 'annual income', '60% limit', 'comparison'].map((n, i, a) => (
+          <span key={n} className="flex items-center gap-1.5">
+            <span className={`rounded px-1.5 py-0.5 font-mono text-[10px] transition ${recomputing ? 'animate-pulse bg-gold-soft text-gold' : 'bg-sand-100 text-sand-600'}`}>{n}</span>
+            {i < a.length - 1 && <ArrowRight size={10} className="text-sand-400" />}
+          </span>
+        ))}
       </div>
     </div>
   );
