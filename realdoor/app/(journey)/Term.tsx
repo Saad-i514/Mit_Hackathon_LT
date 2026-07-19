@@ -1,6 +1,7 @@
 'use client';
 import { useState, useRef, useEffect } from 'react';
 import { HelpCircle } from 'lucide-react';
+import { useLang } from '@/lib/i18n';
 
 // Plain-language glossary — no jargon left unexplained. Definitions are informational only and
 // deliberately avoid any eligibility language.
@@ -16,10 +17,23 @@ export const GLOSSARY: Record<string, string> = {
   evidence: 'The exact spot on the page a value was read from — taken from the document’s text or OCR, never guessed by the AI.',
 };
 
+const GLOSSARY_ES: Record<string, string> = {
+  ami: 'Ingreso Medio del Área — el ingreso medio del área, fijado cada año por HUD. Los límites de vivienda asequible son un porcentaje de él.',
+  band: 'Un límite de ingreso fijado como porcentaje del Ingreso Medio del Área (p. ej. la banda del 60%). Cada programa usa bandas distintas.',
+  threshold: 'El límite de ingreso publicado con el que se compara tu ingreso anual. Aquí es la banda del 60% para el tamaño de tu hogar.',
+  annualize: 'Convertir un monto por cheque en un total anual — por ejemplo, el pago quincenal multiplicado por 26 periodos.',
+  freshness: 'Qué tan reciente es un documento. En esta simulación un documento es vigente si tiene fecha dentro de 60 días de 2026-07-18 (en o después de 2026-05-19).',
+  hmfa: 'Área HUD Metro FMR — la región metropolitana que HUD usa para fijar estos límites. Aquí es Boston-Cambridge-Quincy, MA-NH.',
+  readiness: 'Si tus documentos se ven presentes, vigentes, consistentes y rastreables — un estado de preparación documental, no una decisión de elegibilidad.',
+  comparison: 'Cómo se alinea tu ingreso anual con el límite publicado: en o por debajo, o por encima. Es un hecho sobre un número, no una decisión sobre ti.',
+  evidence: 'El punto exacto de la página de donde se leyó un valor — tomado del texto del documento o del OCR, nunca adivinado por la IA.',
+};
+
 export default function Term({ k, children }: { k: keyof typeof GLOSSARY | string; children: React.ReactNode }) {
+  const [lang] = useLang();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
-  const def = GLOSSARY[k];
+  const def = (lang === 'es' ? GLOSSARY_ES[k] : undefined) ?? GLOSSARY[k];
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };

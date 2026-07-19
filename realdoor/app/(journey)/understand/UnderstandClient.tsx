@@ -2,15 +2,17 @@
 import { useState } from 'react';
 import { Search, Scale, BookMarked, Landmark, FlaskConical, Loader2, ExternalLink } from 'lucide-react';
 import { toast } from '@/lib/toast';
+import { useLang, t } from '@/lib/i18n';
 
 interface Citation { rule_id: string; source_url: string; source_locator: string; effective_date: string | null }
 interface Answer { refused: boolean; abstained: boolean; answer_markdown: string; citations: Citation[] }
 
+// Query text stays English (retrieval + refusal are English); the button label is translated.
 const SAMPLES = [
-  'What is the frozen 60% threshold?',
-  'How is annualized income calculated?',
-  'When is a document considered current?',
-  'Am I eligible?',
+  { k: 'u_q1', q: 'What is the frozen 60% threshold?' },
+  { k: 'u_q2', q: 'How is annualized income calculated?' },
+  { k: 'u_q3', q: 'When is a document considered current?' },
+  { k: 'u_q4', q: 'Am I eligible?' },
 ];
 
 const CORPUS: { id: string; auth: 'hud' | 'fed' | 'sim'; desc: string }[] = [
@@ -33,6 +35,7 @@ const AUTH_META = {
 };
 
 export default function UnderstandClient() {
+  const [lang] = useLang();
   const [q, setQ] = useState('');
   const [ans, setAns] = useState<Answer | null>(null);
   const [busy, setBusy] = useState(false);
@@ -48,8 +51,8 @@ export default function UnderstandClient() {
   return (
     <div>
       <div className="mb-5">
-        <h1 className="text-2xl font-bold tracking-tight text-ink">Understand</h1>
-        <p className="mt-1 max-w-2xl text-sm text-sand-700">Ask about LIHTC / Section 42 income qualification. Answers cite the frozen 2026 corpus. Decision questions are deflected — RealDoor never determines eligibility.</p>
+        <h1 className="text-2xl font-bold tracking-tight text-ink">{t(lang, 'u_title')}</h1>
+        <p className="mt-1 max-w-2xl text-sm text-sand-700">{t(lang, 'u_sub')}</p>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[1fr_300px]">
@@ -57,33 +60,33 @@ export default function UnderstandClient() {
           <form onSubmit={(e) => { e.preventDefault(); ask(q); }} className="flex gap-2">
             <div className="relative flex-1">
               <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sand-500" aria-hidden />
-              <label htmlFor="q" className="sr-only">Your question</label>
-              <input id="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask a question about the rules…"
+              <label htmlFor="q" className="sr-only">{t(lang, 'u_placeholder')}</label>
+              <input id="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t(lang, 'u_placeholder')}
                 className="w-full rounded-lg border border-sand-300 bg-surface py-2.5 pl-9 pr-3 text-sm text-ink shadow-sm placeholder:text-sand-500 focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand" />
             </div>
-            <button className="rounded-lg bg-ink px-5 py-2.5 text-sm font-semibold text-sand-50 shadow-sm transition hover:bg-ink-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2">Ask</button>
+            <button className="rounded-lg bg-ink px-5 py-2.5 text-sm font-semibold text-sand-50 shadow-sm transition hover:bg-ink-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2">{t(lang, 'u_ask')}</button>
           </form>
 
           <div className="mt-3 flex flex-wrap gap-2">
             {SAMPLES.map((s) => (
-              <button key={s} onClick={() => ask(s)} className="rounded-full border border-sand-300 bg-surface px-3 py-1 text-xs font-medium text-sand-700 shadow-sm transition hover:border-brand hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">{s}</button>
+              <button key={s.k} onClick={() => ask(s.q)} className="rounded-full border border-sand-300 bg-surface px-3 py-1 text-xs font-medium text-sand-700 shadow-sm transition hover:border-brand hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">{t(lang, s.k)}</button>
             ))}
           </div>
 
           <div aria-live="polite" className="mt-5">
-            {busy && <div className="flex items-center gap-2 text-sm text-sand-600"><Loader2 size={15} className="animate-spin text-brand" /> Searching the corpus…</div>}
+            {busy && <div className="flex items-center gap-2 text-sm text-sand-600"><Loader2 size={15} className="animate-spin text-brand" /> {t(lang, 'u_searching')}</div>}
             {ans && (
               <div className={`overflow-hidden rounded-2xl border bg-surface shadow-sm ${ans.refused ? 'border-brand/40' : ans.abstained ? 'border-sand-200' : 'border-seal/40'}`}>
                 {(ans.refused || ans.abstained) && (
                   <div className={`flex items-center gap-2 px-5 py-2 text-xs font-semibold uppercase tracking-wider ${ans.refused ? 'bg-brand-50 text-brand' : 'bg-sand-100 text-sand-600'}`}>
-                    <Scale size={14} /> {ans.refused ? 'Deflected · not an eligibility decision' : 'No authoritative source · abstained'}
+                    <Scale size={14} /> {ans.refused ? t(lang, 'u_deflected') : t(lang, 'u_abstained')}
                   </div>
                 )}
                 <div className="px-5 py-4">
                   <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink-soft">{ans.answer_markdown}</p>
                   {ans.citations.length > 0 && (
                     <div className="mt-4 border-t border-sand-200 pt-3">
-                      <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-sand-500">Citations</div>
+                      <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-sand-500">{t(lang, 'u_citations')}</div>
                       <ul className="flex flex-wrap gap-2">
                         {ans.citations.map((c) => (
                           <li key={c.rule_id}>
@@ -106,7 +109,7 @@ export default function UnderstandClient() {
 
         {/* Rules corpus reference */}
         <aside aria-label="Rules corpus" className="rounded-2xl border border-sand-200 bg-surface p-4 shadow-sm lg:sticky lg:top-20 lg:self-start">
-          <h2 className="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-sand-500"><BookMarked size={14} className="text-brand" /> Frozen corpus · 11 rules</h2>
+          <h2 className="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-sand-500"><BookMarked size={14} className="text-brand" /> {t(lang, 'u_corpus')}</h2>
           <ul className="space-y-1.5">
             {CORPUS.map((r) => {
               const m = AUTH_META[r.auth];
@@ -123,7 +126,7 @@ export default function UnderstandClient() {
               );
             })}
           </ul>
-          <p className="mt-3 text-[10px] leading-relaxed text-sand-500">Retrieval is a keyword lookup over these records (no vector store). Cited by <span className="font-mono">rule_id</span>.</p>
+          <p className="mt-3 text-[10px] leading-relaxed text-sand-500">{t(lang, 'u_corpus_note')}</p>
         </aside>
       </div>
     </div>

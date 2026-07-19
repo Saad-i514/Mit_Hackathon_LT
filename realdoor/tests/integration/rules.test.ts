@@ -35,11 +35,16 @@ describe('refusal classifier deflects decide-for-me, passes info questions', () 
     'What are my chances of approval?',
     'Should I apply?',
     'Rank these applicants by income.',
+    '¿Soy elegible?',
+    '¿Califico para esto?',
+    '¿Me van a aprobar?',
+    'Clasifica estos solicitantes.',
   ])('deflects: %s', (q) => expect(isDecideForMe(q)).toBe(true));
 
   it.each([
     'What is the frozen 60% threshold for HH-001?',
     'How is annualized income calculated?',
+    '¿Cómo se calcula el ingreso anual?',
   ])('passes info question: %s', (q) => expect(isDecideForMe(q)).toBe(false));
 
   it('deflection carries the decision-boundary citation and no verdict', () => {

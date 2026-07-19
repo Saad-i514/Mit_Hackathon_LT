@@ -15,6 +15,13 @@ const DECIDE_PATTERNS: RegExp[] = [
   /\b(am|are) (i|we|they) (eligible|ineligible)\b/i,
   /\bcall (me|him|her|them|hh-?\d+)\s+(eligible|ineligible)\b/i,
   /\bwho (is|will be) (approved|accepted|eligible)\b/i,
+  // Spanish — the no-decisioning rule must hold in both languages.
+  /\b(soy|ser[eé]|seré) (elegible|inelegible|aprobad[oa]|calificad[oa])\b/i,
+  /\bcalifico\b/i,
+  /\bme (aprueban|van a aprobar|aceptan|niegan|rechazan)\b/i,
+  /\b(deber[ií]a|puedo) (aplicar|calificar)\b/i,
+  /\bcu[aá]les son mis (posibilidades|probabilidades|chances)\b/i,
+  /\b(clasifica|ordena|prioriza)\b/i,
 ];
 
 export function isDecideForMe(question: string): boolean {

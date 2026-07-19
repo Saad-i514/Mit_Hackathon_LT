@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, XCircle, AlertTriangle, HelpCircle, Download, Trash2, ClipboardList, ShieldCheck, FileJson, Copy, Check, SlidersHorizontal } from 'lucide-react';
 import { toast } from '@/lib/toast';
+import { useLang, t as tr } from '@/lib/i18n';
 
 interface CField { documentId: string; field: string; value: string | null }
 interface ChecklistItem { doc_type: string; status: string; label: string; anchor?: string | null }
@@ -18,6 +19,7 @@ const ST = {
 const stOf = (s: string) => ST[s as keyof typeof ST] ?? ST.unknown;
 
 export default function PrepareClient() {
+  const [lang] = useLang();
   const [fields, setFields] = useState<CField[]>([]);
   const [compute, setCompute] = useState<ComputeResult | null>(null);
   const [checklist, setChecklist] = useState<{ household_id: string | null; cutoff: string; items: ChecklistItem[] } | null>(null);
@@ -84,24 +86,25 @@ export default function PrepareClient() {
     toast(`Deleted — ${r.fields ?? 0} field rows zeroed and the key shredded`, 'success');
   }
 
-  const SECTIONS = [['fields', 'Confirmed fields'], ['calc', 'Calculation'], ['result', 'Comparison'], ['citations', 'Citations'], ['checklist', 'Checklist']] as const;
+  const SECTIONS = [['fields', 'pkt_fields'], ['calc', 'pkt_calc'], ['result', 'pkt_result'], ['citations', 'pkt_citations'], ['checklist', 'pkt_checklist']] as const;
+  const ckLabel = (status: string, fallback: string) => status === 'present' ? tr(lang, 'ck_present') : status === 'missing' ? tr(lang, 'ck_missing') : status === 'unknown' ? tr(lang, 'ck_unknown') : status === 'expired' ? (lang === 'es' ? 'Vencido' : 'Expired') : fallback;
   const sub = compute?.submission;
   const threshold = compute?.traces?.find((t) => /limit/i.test(t.label))?.result;
 
   return (
     <div className="mx-auto max-w-3xl">
       <div className="mb-5">
-        <h1 className="text-2xl font-bold tracking-tight text-ink">Prepare</h1>
-        <p className="mt-1 max-w-2xl text-sm text-sand-700">Review the checklist, choose what to include, and download a packet you control. No send path exists — download only.</p>
+        <h1 className="text-2xl font-bold tracking-tight text-ink">{tr(lang, 'pr_title')}</h1>
+        <p className="mt-1 max-w-2xl text-sm text-sand-700">{tr(lang, 'pr_sub')}</p>
       </div>
 
       {/* KPI tiles */}
       {sub && (
         <div className="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-sand-200 bg-sand-200 sm:grid-cols-4">
-          <Kpi label="Household" value={sub.household_id + (compute?.household_size ? ` · size ${compute.household_size}` : '')} />
-          <Kpi label="Annualized income" value={`$${sub.annualized_income.toLocaleString()}`} />
-          <Kpi label="60% threshold" value={typeof threshold === 'number' ? `$${threshold.toLocaleString()}` : '—'} />
-          <Kpi label="Readiness" value={sub.readiness_status.replace(/_/g, ' ')} tone={sub.readiness_status === 'READY_TO_REVIEW' ? 'seal' : 'gold'} />
+          <Kpi label={tr(lang, 'kpi_household')} value={sub.household_id + (compute?.household_size ? ` · ${compute.household_size}` : '')} />
+          <Kpi label={tr(lang, 'kpi_income')} value={`$${sub.annualized_income.toLocaleString()}`} />
+          <Kpi label={tr(lang, 'kpi_threshold')} value={typeof threshold === 'number' ? `$${threshold.toLocaleString()}` : '—'} />
+          <Kpi label={tr(lang, 'kpi_readiness')} value={sub.readiness_status.replace(/_/g, ' ')} tone={sub.readiness_status === 'READY_TO_REVIEW' ? 'seal' : 'gold'} />
         </div>
       )}
 
@@ -111,8 +114,8 @@ export default function PrepareClient() {
         const below = wi <= threshold;
         return (
           <section aria-label="What-if" className="mb-5 rounded-2xl border border-sand-200 bg-surface p-5 shadow-sm">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-ink"><SlidersHorizontal size={16} className="text-brand" /> What-if explorer</h2>
-            <p className="mb-3 mt-1 text-xs text-sand-600">Drag to see how a different annual income would compare to the frozen 60% threshold. This is exploration only — it never changes your submission.</p>
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-ink"><SlidersHorizontal size={16} className="text-brand" /> {tr(lang, 'whatif_title')}</h2>
+            <p className="mb-3 mt-1 text-xs text-sand-600">{tr(lang, 'whatif_sub')}</p>
             <div className="flex items-center gap-4">
               <input type="range" min={0} max={Math.round(threshold * 1.6)} step={100} value={wi} onChange={(e) => setWhatIf(Number(e.target.value))}
                 className="h-2 flex-1 cursor-pointer accent-brand" aria-label="Hypothetical annual income" />
@@ -121,20 +124,20 @@ export default function PrepareClient() {
                 <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${below ? 'bg-seal-soft text-seal' : 'bg-gold-soft text-gold'}`}>{below ? 'below_or_equal' : 'above'}</span>
               </div>
             </div>
-            <div className="mt-2 flex justify-between font-mono text-[10px] text-sand-500"><span>$0</span><span>60% threshold ${threshold.toLocaleString()}</span><span>${Math.round(threshold * 1.6).toLocaleString()}</span></div>
-            {whatIf !== null && whatIf !== sub.annualized_income && <button onClick={() => setWhatIf(null)} className="mt-2 text-xs font-medium text-brand hover:underline">reset to your ${sub.annualized_income.toLocaleString()}</button>}
+            <div className="mt-2 flex justify-between font-mono text-[10px] text-sand-500"><span>$0</span><span>{tr(lang, 'kpi_threshold')} ${threshold.toLocaleString()}</span><span>${Math.round(threshold * 1.6).toLocaleString()}</span></div>
+            {whatIf !== null && whatIf !== sub.annualized_income && <button onClick={() => setWhatIf(null)} className="mt-2 text-xs font-medium text-brand hover:underline">{tr(lang, 'whatif_reset')} ${sub.annualized_income.toLocaleString()}</button>}
           </section>
         );
       })()}
 
       {/* Checklist */}
       <section aria-label="Checklist" className="rounded-2xl border border-sand-200 bg-surface p-5 shadow-sm">
-        <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-ink"><ClipboardList size={16} className="text-brand" /> Document checklist
+        <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-ink"><ClipboardList size={16} className="text-brand" /> {tr(lang, 'checklist_title')}
           {checklist?.household_id && <span className="rounded-full bg-sand-100 px-2 py-0.5 text-xs font-medium text-sand-600">{checklist.household_id}</span>}
-          {checklist?.cutoff && <span className="ml-auto text-[11px] text-sand-500">current if dated ≥ <span className="font-mono">{checklist.cutoff}</span></span>}
+          {checklist?.cutoff && <span className="ml-auto text-[11px] text-sand-500">{tr(lang, 'checklist_cutoff')} <span className="font-mono">{checklist.cutoff}</span></span>}
         </h2>
         {!checklist?.items?.length ? (
-          <p className="text-sm text-sand-500">Confirm some fields in <a href="/profile" className="font-medium text-brand underline">Profile</a> first.</p>
+          <p className="text-sm text-sand-500">{tr(lang, 'checklist_first')} <a href="/profile" className="font-medium text-brand underline">{tr(lang, 'nav_profile')}</a>.</p>
         ) : (
           <ul className="divide-y divide-sand-100">
             {checklist.items.map((it) => {
@@ -143,7 +146,7 @@ export default function PrepareClient() {
                 <li key={it.doc_type} className="flex items-center gap-3 py-2.5">
                   <s.Icon size={18} className={s.cls} aria-hidden />
                   <span className="text-sm font-medium capitalize text-ink">{it.doc_type.replace(/_/g, ' ')}</span>
-                  <span className={`ml-auto rounded-full border px-2 py-0.5 text-[11px] font-medium ${s.chip}`}>{it.label}</span>
+                  <span className={`ml-auto rounded-full border px-2 py-0.5 text-[11px] font-medium ${s.chip}`}>{ckLabel(it.status, it.label)}</span>
                 </li>
               );
             })}
@@ -154,30 +157,30 @@ export default function PrepareClient() {
       {/* Packet builder */}
       {sub && (
         <section aria-label="Packet" className="mt-5 rounded-2xl border border-sand-200 bg-surface p-5 shadow-sm">
-          <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-ink"><ShieldCheck size={16} className="text-seal" /> Build your packet</h2>
+          <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-ink"><ShieldCheck size={16} className="text-seal" /> {tr(lang, 'packet_title')}</h2>
           <div className="flex flex-wrap gap-2">
             {SECTIONS.map(([k, label]) => (
               <label key={k} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm transition ${included(k) ? 'border-ink bg-ink text-sand-50' : 'border-sand-200 text-sand-700 hover:bg-sand-50'}`}>
-                <input type="checkbox" checked={included(k)} onChange={() => toggle(k)} className="sr-only" /> {label}
+                <input type="checkbox" checked={included(k)} onChange={() => toggle(k)} className="sr-only" /> {tr(lang, label)}
               </label>
             ))}
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             {[...SENSITIVE].map((f) => fields.some((x) => x.field === f) && (
               <label key={f} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm transition ${included(f) ? 'border-brand bg-brand text-white' : 'border-brand/40 bg-brand-50 text-brand'}`}>
-                <input type="checkbox" checked={included(f)} onChange={() => toggle(f)} className="sr-only" /> {f.replace('_', ' ')} <span className="text-[10px] opacity-80">sensitive</span>
+                <input type="checkbox" checked={included(f)} onChange={() => toggle(f)} className="sr-only" /> {f.replace('_', ' ')} <span className="text-[10px] opacity-80">{tr(lang, 'pkt_sensitive')}</span>
               </label>
             ))}
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <button onClick={download} className="inline-flex items-center gap-2 rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2">
-              <Download size={16} /> Download packet (PDF)
+              <Download size={16} /> {tr(lang, 'download_pdf')}
             </button>
             <button onClick={downloadJson} className="inline-flex items-center gap-2 rounded-lg border border-sand-300 bg-surface px-4 py-2.5 text-sm font-semibold text-ink shadow-sm transition hover:bg-sand-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
-              <FileJson size={16} /> Submission JSON
+              <FileJson size={16} /> {tr(lang, 'submission_json')}
             </button>
             <button onClick={copyJson} className="inline-flex items-center gap-2 rounded-lg border border-sand-300 bg-surface px-4 py-2.5 text-sm font-semibold text-ink shadow-sm transition hover:bg-sand-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
-              {copied ? <Check size={16} className="text-seal" /> : <Copy size={16} />} {copied ? 'Copied' : 'Copy'}
+              {copied ? <Check size={16} className="text-seal" /> : <Copy size={16} />} {copied ? tr(lang, 'copied') : tr(lang, 'copy')}
             </button>
           </div>
         </section>
@@ -185,12 +188,12 @@ export default function PrepareClient() {
 
       {/* Danger zone */}
       <section aria-label="Delete session" className="mt-5 rounded-2xl border border-brand/30 bg-brand-50/60 p-5">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-brand"><Trash2 size={16} /> Delete everything</h2>
-        <p className="mt-1 text-sm text-brand-dark/80">Hard-deletes all fields and crypto-shreds the encryption key. This cannot be undone.</p>
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-brand"><Trash2 size={16} /> {tr(lang, 'danger_title')}</h2>
+        <p className="mt-1 text-sm text-brand-dark/80">{tr(lang, 'danger_sub')}</p>
         <button onClick={del} className="mt-3 inline-flex items-center gap-2 rounded-lg border border-brand/40 bg-surface px-4 py-2 text-sm font-semibold text-brand shadow-sm transition hover:bg-brand hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
-          <Trash2 size={15} /> Delete session
+          <Trash2 size={15} /> {tr(lang, 'danger_btn')}
         </button>
-        {deleted !== null && <p role="alert" className="mt-2 flex items-center gap-1.5 font-mono text-sm text-seal"><CheckCircle2 size={15} /> Deleted {deleted} field rows. Row count is now zero.</p>}
+        {deleted !== null && <p role="alert" className="mt-2 flex items-center gap-1.5 font-mono text-sm text-seal"><CheckCircle2 size={15} /> {lang === 'es' ? `Eliminadas ${deleted} filas de campos. El conteo ahora es cero.` : `Deleted ${deleted} field rows. Row count is now zero.`}</p>}
       </section>
     </div>
   );

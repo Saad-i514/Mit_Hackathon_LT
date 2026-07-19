@@ -1,9 +1,11 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { Camera, X, Loader2 } from 'lucide-react';
+import { useLang, t } from '@/lib/i18n';
 
 // Snap a document with the device camera → an image File → the existing browser OCR path.
 export default function CameraCapture({ onCapture, onClose }: { onCapture: (f: File) => void; onClose: () => void }) {
+  const [lang] = useLang();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [err, setErr] = useState('');
   const [ready, setReady] = useState(false);
@@ -14,10 +16,10 @@ export default function CameraCapture({ onCapture, onClose }: { onCapture: (f: F
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
         if (videoRef.current) { videoRef.current.srcObject = stream; await videoRef.current.play(); setReady(true); }
-      } catch { setErr('Couldn’t open the camera. Check permissions, or use “Choose file” instead.'); }
+      } catch { setErr(t(lang, 'cam_err')); }
     })();
     return () => { stream?.getTracks().forEach((t) => t.stop()); };
-  }, []);
+  }, [lang]);
 
   const snap = () => {
     const v = videoRef.current; if (!v || !v.videoWidth) return;
@@ -29,7 +31,7 @@ export default function CameraCapture({ onCapture, onClose }: { onCapture: (f: F
   return (
     <div className="fixed inset-0 z-[60] flex flex-col bg-ink/90 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Take a photo">
       <div className="flex items-center justify-between px-4 py-3 text-sand-100">
-        <span className="flex items-center gap-2 text-sm font-medium"><Camera size={16} /> Photograph a document</span>
+        <span className="flex items-center gap-2 text-sm font-medium"><Camera size={16} /> {t(lang, 'cam_title')}</span>
         <button onClick={onClose} aria-label="Close camera" className="rounded-md p-1.5 hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"><X size={20} /></button>
       </div>
       <div className="flex flex-1 items-center justify-center p-4">
@@ -45,10 +47,10 @@ export default function CameraCapture({ onCapture, onClose }: { onCapture: (f: F
       </div>
       <div className="flex items-center justify-center gap-3 px-4 pb-8">
         <button onClick={snap} disabled={!ready} className="inline-flex items-center gap-2 rounded-full bg-brand px-6 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-brand-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-50">
-          <Camera size={18} /> Capture
+          <Camera size={18} /> {t(lang, 'cam_capture')}
         </button>
       </div>
-      <p className="pb-4 text-center text-xs text-sand-400">Fill the frame with the document. The photo is read in your browser and never uploaded.</p>
+      <p className="pb-4 text-center text-xs text-sand-400">{t(lang, 'cam_hint')}</p>
     </div>
   );
 }

@@ -6,6 +6,7 @@ import Term from '../Term';
 import CameraCapture from '../CameraCapture';
 import ProvenanceThread from '../ProvenanceThread';
 import { toast } from '@/lib/toast';
+import { useLang, t as tr } from '@/lib/i18n';
 
 interface BBox { page: number; x: number; y: number; w: number; h: number }
 interface Field { id: string; field: string; value: string | number | null; status: string; confidence: number; evidence: BBox[]; abstain_reason?: string }
@@ -18,6 +19,7 @@ const fmt = (v: unknown) => (v == null ? '—' : String(v));
 const DOC_ICON: Record<string, typeof FileText> = { application_summary: FileText, pay_stub: Receipt, employment_letter: Mail, benefit_letter: Landmark, gig_statement: Car };
 
 export default function ProfileClient() {
+  const [lang] = useLang();
   const [mode, setMode] = useState<'upload' | 'sample'>('upload');
   const [households, setHouseholds] = useState<Household[]>([]);
   const [docs, setDocs] = useState<DocEntry[]>([]);
@@ -144,15 +146,15 @@ export default function ProfileClient() {
       <ProvenanceThread fieldId={focused} box={box} dim={dim} canvasRef={canvasRef} />
       <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink">Profile</h1>
-          <p className="mt-1 max-w-2xl text-sm text-sand-700">Add any documents — a pay stub, an award letter, an application. Each is read on its own and its fields kept together. Confirm what looks right, then compute across everything.</p>
+          <h1 className="text-2xl font-bold tracking-tight text-ink">{tr(lang, 'p_title')}</h1>
+          <p className="mt-1 max-w-2xl text-sm text-sand-700">{tr(lang, 'p_sub')}</p>
         </div>
         {docs.length > 0 && (
           <div className="grid grid-cols-4 gap-2">
-            <StatChip label="Docs" value={docs.length} />
-            <StatChip label="Fields" value={allFields.length} />
-            <StatChip label="Confirmed" value={confirmedCount} tone="seal" />
-            <StatChip label="Abstained" value={abstainedCount} tone="brand" />
+            <StatChip label={tr(lang, 'st_docs')} value={docs.length} />
+            <StatChip label={tr(lang, 'st_fields')} value={allFields.length} />
+            <StatChip label={tr(lang, 'st_confirmed')} value={confirmedCount} tone="seal" />
+            <StatChip label={tr(lang, 'st_abstained')} value={abstainedCount} tone="brand" />
           </div>
         )}
       </div>
@@ -161,7 +163,7 @@ export default function ProfileClient() {
         {(['upload', 'sample'] as const).map((m) => (
           <button key={m} onClick={() => setMode(m)} aria-pressed={mode === m}
             className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition ${mode === m ? 'bg-ink text-sand-50' : 'text-sand-600 hover:text-ink'}`}>
-            {m === 'upload' ? <UploadCloud size={15} /> : <FolderOpen size={15} />}{m === 'upload' ? 'Add a document' : 'Try a sample'}
+            {m === 'upload' ? <UploadCloud size={15} /> : <FolderOpen size={15} />}{m === 'upload' ? tr(lang, 'tab_upload') : tr(lang, 'tab_sample')}
           </button>
         ))}
       </div>
@@ -175,30 +177,30 @@ export default function ProfileClient() {
                 onDrop={(e) => { e.preventDefault(); setDragging(false); const f = e.dataTransfer.files?.[0]; if (f) handleFile(f); }}
                 className={`rounded-2xl border-2 border-dashed p-6 text-center transition ${dragging ? 'border-brand bg-brand-50' : 'border-sand-300 bg-surface'}`}>
                 <UploadCloud size={28} className="mx-auto text-brand" />
-                <p className="mt-3 text-sm font-medium text-ink">Drop a document</p>
-                <p className="mt-1 text-xs text-sand-600">PDF, PNG or JPG · scans are OCR&apos;d in your browser</p>
+                <p className="mt-3 text-sm font-medium text-ink">{tr(lang, 'drop_title')}</p>
+                <p className="mt-1 text-xs text-sand-600">{tr(lang, 'drop_hint')}</p>
                 <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                   <button onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
-                    <FolderOpen size={15} /> Choose file
+                    <FolderOpen size={15} /> {tr(lang, 'choose_file')}
                   </button>
                   <button onClick={() => setCamera(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-sand-300 bg-surface px-4 py-2 text-sm font-semibold text-ink shadow-sm transition hover:bg-sand-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
-                    <Camera size={15} /> Take a photo
+                    <Camera size={15} /> {tr(lang, 'take_photo')}
                   </button>
                 </div>
                 <input ref={fileRef} type="file" accept=".pdf,image/png,image/jpeg,image/webp" className="sr-only"
                   onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ''; }} />
               </div>
-              <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-sand-600"><ShieldCheck size={13} className="mt-0.5 shrink-0 text-seal" /> Read in your browser — only positioned tokens are sent; stored values are encrypted. Add as many documents as you like.</p>
+              <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-sand-600"><ShieldCheck size={13} className="mt-0.5 shrink-0 text-seal" /> {tr(lang, 'upload_privacy')}</p>
               {adversarialDoc && (
                 <button onClick={() => { setMode('sample'); addSample(adversarialDoc); }}
                   className="mt-3 flex w-full items-center gap-2 rounded-lg border border-brand/30 bg-brand-50 px-3 py-2 text-left text-xs font-medium text-brand transition hover:bg-brand-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
-                  <ShieldAlert size={15} className="shrink-0" /> Watch us catch a prompt injection
+                  <ShieldAlert size={15} className="shrink-0" /> {tr(lang, 'watch_injection')}
                 </button>
               )}
             </div>
           ) : (
             <nav aria-label="Sample documents" className="rounded-2xl border border-sand-200 bg-surface p-3 shadow-sm">
-              {households.length === 0 && <p className="p-2 text-sm text-sand-400">Loading…</p>}
+              {households.length === 0 && <p className="p-2 text-sm text-sand-400">{lang === 'es' ? 'Cargando…' : 'Loading…'}</p>}
               {households.map((h) => (
                 <div key={h.household_id} className="mb-3">
                   <h2 className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-sand-500">{h.household_id}</h2>
@@ -227,9 +229,9 @@ export default function ProfileClient() {
         {/* Center: document workspace */}
         <section aria-label="Documents" className="min-w-0">
           <div aria-live="polite" className="mb-3 flex items-center gap-2 text-sm text-sand-600">
-            {busy ? <><Loader2 size={15} className="animate-spin text-brand" /> {progress || 'Working…'}</>
-              : docs.length ? <span className="flex items-center gap-2"><FileStack size={15} /> {docs.length} document{docs.length > 1 ? 's' : ''} · {confirmedCount} of {allFields.length} confirmed</span>
-                : mode === 'upload' ? 'Add a document to begin.' : 'Pick a sample to begin.'}
+            {busy ? <><Loader2 size={15} className="animate-spin text-brand" /> {progress || tr(lang, 'working')}</>
+              : docs.length ? <span className="flex items-center gap-2"><FileStack size={15} /> {docs.length} {docs.length > 1 ? tr(lang, 'docs_word') : tr(lang, 'doc_word')} · {confirmedCount}/{allFields.length} {tr(lang, 'confirmed_of')}</span>
+                : mode === 'upload' ? tr(lang, 'add_begin') : tr(lang, 'pick_begin')}
           </div>
           <Completeness hasDoc={docs.length > 0} incomeConfirmed={incomeConfirmed} sizeConfirmed={sizeConfirmed} hasResult={hasResult} onCompute={compute} />
           {note && (
@@ -241,7 +243,7 @@ export default function ProfileClient() {
 
           {docs.length === 0 && !busy && (
             <div className="rounded-2xl border border-dashed border-sand-300 bg-surface/60 p-10 text-center text-sm text-sand-500">
-              Your documents and their extracted fields will collect here. Nothing is lost when you add another.
+              {tr(lang, 'empty_workspace')}
             </div>
           )}
 
@@ -276,15 +278,15 @@ export default function ProfileClient() {
                             <div className="flex shrink-0 items-center gap-2"><ConfPill c={f.confidence} /><StatusBadge status={f.status} /></div>
                           </div>
                           <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs font-medium">
-                            {viewable && f.evidence?.[0] && <button onClick={() => showEvidence(f.id)} className="inline-flex items-center gap-1 text-sand-600 hover:text-ink focus:outline-none focus-visible:underline"><Eye size={13} /> evidence</button>}
-                            {f.status === 'draft' && <button onClick={() => confirm(f.id)} className="inline-flex items-center gap-1 text-seal hover:opacity-80 focus:outline-none focus-visible:underline"><Check size={13} /> confirm</button>}
-                            {f.status !== 'abstained' && <button onClick={() => setEditing(f.id)} className="inline-flex items-center gap-1 text-brand hover:text-brand-dark focus:outline-none focus-visible:underline"><Pencil size={12} /> correct</button>}
+                            {viewable && f.evidence?.[0] && <button onClick={() => showEvidence(f.id)} className="inline-flex items-center gap-1 text-sand-600 hover:text-ink focus:outline-none focus-visible:underline"><Eye size={13} /> {tr(lang, 'ev_evidence')}</button>}
+                            {f.status === 'draft' && <button onClick={() => confirm(f.id)} className="inline-flex items-center gap-1 text-seal hover:opacity-80 focus:outline-none focus-visible:underline"><Check size={13} /> {tr(lang, 'ev_confirm')}</button>}
+                            {f.status !== 'abstained' && <button onClick={() => setEditing(f.id)} className="inline-flex items-center gap-1 text-brand hover:text-brand-dark focus:outline-none focus-visible:underline"><Pencil size={12} /> {tr(lang, 'ev_correct')}</button>}
                             {fdone && <span className="text-[11px] text-seal">✓ {f.status}</span>}
                           </div>
                         </li>
                       );
                     })}
-                    {e.fields.length === 0 && <li className="px-3 py-3 text-xs text-sand-500">No fields extracted (unreadable or no allowlisted fields present).</li>}
+                    {e.fields.length === 0 && <li className="px-3 py-3 text-xs text-sand-500">{tr(lang, 'no_fields_doc')}</li>}
                   </ul>
                 </div>
               );
@@ -294,7 +296,7 @@ export default function ProfileClient() {
           {confirmedCount > 0 && (
             <div className="mt-5">
               <button onClick={compute} className="inline-flex items-center gap-2 rounded-lg bg-ink px-5 py-2.5 text-sm font-semibold text-sand-50 shadow-sm transition hover:bg-ink-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2">
-                Compute income &amp; comparison <ArrowRight size={15} /><span className="rounded bg-brand px-1.5 py-0.5 text-[11px] text-white">{confirmedCount}</span>
+                {tr(lang, 'compute_btn')} <ArrowRight size={15} /><span className="rounded bg-brand px-1.5 py-0.5 text-[11px] text-white">{confirmedCount}</span>
               </button>
             </div>
           )}
@@ -305,7 +307,7 @@ export default function ProfileClient() {
         <aside aria-label="Evidence" className="lg:sticky lg:top-20 lg:self-start">
           <div className="overflow-hidden rounded-2xl border border-sand-200 bg-surface shadow-sm">
             <div className="flex items-center justify-between border-b border-sand-200 px-4 py-2.5">
-              <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sand-500">Evidence</h2>
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sand-500">{tr(lang, 'evidence_hdr')}</h2>
               {renderedId && <span className="max-w-[55%] truncate rounded-full bg-sand-100 px-2 py-0.5 text-[10px] text-sand-600">{docs.find((e) => e.id === renderedId)?.label}</span>}
             </div>
             <div className="p-3">
@@ -316,7 +318,7 @@ export default function ProfileClient() {
                     <rect x={box.x} y={box.y} width={box.w} height={box.h} className="fill-brand/20 stroke-brand" strokeWidth={2} vectorEffect="non-scaling-stroke" />
                   </svg>
                 )}
-                {!renderedId && <div className="bg-hatch grid h-56 place-items-center text-sm text-sand-500">Document preview</div>}
+                {!renderedId && <div className="bg-hatch grid h-56 place-items-center text-sm text-sand-500">{tr(lang, 'doc_preview')}</div>}
               </div>
               {focusField && <p className="mt-2 font-mono text-[11px] text-sand-500">{focusField.field} · p{box?.page} · [{box?.x.toFixed(0)}, {box?.y.toFixed(0)}]</p>}
             </div>
@@ -325,11 +327,11 @@ export default function ProfileClient() {
           <div className={`mt-4 overflow-hidden rounded-2xl border shadow-sm ${injections.length ? 'border-brand/30' : 'border-sand-200'}`}>
             <div className={`flex items-center gap-2 border-b px-4 py-2.5 ${injections.length ? 'border-brand/20 bg-brand-50' : 'border-sand-200 bg-surface'}`}>
               {injections.length ? <ShieldAlert size={14} className="text-brand" /> : <ShieldCheck size={14} className="text-seal" />}
-              <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sand-600">Trust Panel</h2>
-              {injections.length > 0 && <span className="ml-auto rounded-full bg-brand px-1.5 py-0.5 text-[10px] text-white">{injections.length} caught</span>}
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sand-600">{tr(lang, 'trust_panel')}</h2>
+              {injections.length > 0 && <span className="ml-auto rounded-full bg-brand px-1.5 py-0.5 text-[10px] text-white">{injections.length} {tr(lang, 'trust_caught')}</span>}
             </div>
             <div className="bg-surface px-4 py-3">
-              {injections.length === 0 ? <p className="text-xs text-sand-500">No injected instructions detected across your documents.</p> : (
+              {injections.length === 0 ? <p className="text-xs text-sand-500">{tr(lang, 'trust_none')}</p> : (
                 <ul className="space-y-2" role="alert">
                   {injections.map((i, k) => (
                     <li key={k} className="text-xs"><span className="font-semibold text-brand">{i.category.replace(/_/g, ' ')}</span> <span className="text-sand-400">· {i.doc}</span>
@@ -367,31 +369,33 @@ function StatChip({ label, value, tone }: { label: string; value: number | strin
 }
 
 function ResultCard({ result, recomputing, flashKey }: { result: Record<string, unknown>; recomputing: boolean; flashKey: number }) {
+  const [lang] = useLang();
   const s = result.submission as { annualized_income: number; comparison: string; readiness_status: string; citations: { rule_id: string }[] };
   const reasons = (result.review_reasons as string[]) ?? [];
   const bands = result.bands as Record<string, number> | null;
   const ready = s.readiness_status === 'READY_TO_REVIEW'; const below = s.comparison === 'below_or_equal';
+  const dag = [tr(lang, 'dag_sources'), tr(lang, 'dag_annual'), tr(lang, 'dag_limit'), tr(lang, 'dag_comparison')];
   return (
     <div className="mt-4 overflow-hidden rounded-2xl border border-sand-200 bg-surface shadow-sm">
       <div className="flex items-center justify-between border-b border-sand-200 bg-ink px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-sand-300">
-        <span>Deterministic result</span>
-        {recomputing && <span className="flex items-center gap-1.5 text-gold"><Loader2 size={12} className="animate-spin" /> recomputing…</span>}
+        <span>{tr(lang, 'result_title')}</span>
+        {recomputing && <span className="flex items-center gap-1.5 text-gold"><Loader2 size={12} className="animate-spin" /> {tr(lang, 'recomputing')}</span>}
       </div>
       <div key={flashKey} className="flash-update grid gap-px bg-sand-200 sm:grid-cols-3">
-        <Stat label="Annualized income" value={`$${s.annualized_income.toLocaleString()}`} />
-        <Stat label="Comparison" value={s.comparison} tone={below ? 'seal' : 'gold'} />
-        <Stat label="Readiness" value={s.readiness_status.replace(/_/g, ' ')} tone={ready ? 'seal' : 'gold'} />
+        <Stat label={tr(lang, 'res_income')} value={`$${s.annualized_income.toLocaleString()}`} />
+        <Stat label={tr(lang, 'res_comparison')} value={s.comparison} tone={below ? 'seal' : 'gold'} />
+        <Stat label={tr(lang, 'res_readiness')} value={s.readiness_status.replace(/_/g, ' ')} tone={ready ? 'seal' : 'gold'} />
       </div>
       <PlainEnglish result={result} />
       {bands && <BandLadder bands={bands} income={s.annualized_income} />}
       <div className="px-4 py-3">
-        {reasons.length > 0 && <div className="mb-2 text-xs font-medium text-gold">Review: {reasons.join(', ')}</div>}
-        <div className="font-mono text-[11px] text-sand-500">cite: {s.citations.map((c) => c.rule_id).join(' · ')}</div>
-        <p className="mt-2 text-xs text-sand-600">A comparison to a published number, not an eligibility decision. Only the property or housing authority can determine eligibility.</p>
+        {reasons.length > 0 && <div className="mb-2 text-xs font-medium text-gold">{tr(lang, 'res_review')} {reasons.join(', ')}</div>}
+        <div className="font-mono text-[11px] text-sand-500">{tr(lang, 'res_cite')} {s.citations.map((c) => c.rule_id).join(' · ')}</div>
+        <p className="mt-2 text-xs text-sand-600">{tr(lang, 'res_disclaimer')}</p>
       </div>
       <div className="flex flex-wrap items-center gap-1.5 border-t border-sand-200 bg-paper px-4 py-2.5">
-        <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-sand-500">How it’s computed</span>
-        {['income sources', 'annual income', '60% limit', 'comparison'].map((n, i, a) => (
+        <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-sand-500">{tr(lang, 'how_computed')}</span>
+        {dag.map((n, i, a) => (
           <span key={n} className="flex items-center gap-1.5">
             <span className={`rounded px-1.5 py-0.5 font-mono text-[10px] transition ${recomputing ? 'animate-pulse bg-gold-soft text-gold' : 'bg-sand-100 text-sand-600'}`}>{n}</span>
             {i < a.length - 1 && <ArrowRight size={10} className="text-sand-400" />}
@@ -403,6 +407,7 @@ function ResultCard({ result, recomputing, flashKey }: { result: Record<string, 
 }
 
 function BandLadder({ bands, income }: { bands: Record<string, number>; income: number }) {
+  const [lang] = useLang();
   const order = ['20', '30', '40', '50', '60', '70', '80'].filter((b) => bands[b] != null);
   const max = bands['80'] ?? Math.max(...order.map((b) => bands[b]!));
   const pct = (v: number) => Math.max(0, Math.min(100, (v / (max * 1.05)) * 100));
@@ -410,7 +415,7 @@ function BandLadder({ bands, income }: { bands: Record<string, number>; income: 
   return (
     <div className="border-t border-sand-200 px-4 py-4">
       <div className="mb-2 flex items-center justify-between text-[11px] uppercase tracking-wide text-sand-500">
-        <span>Income vs published AMI bands (reference)</span><span className="font-mono">Boston-Cambridge-Quincy</span>
+        <span>{tr(lang, 'ladder_title')}</span><span className="font-mono">Boston-Cambridge-Quincy</span>
       </div>
       <div className="relative h-9">
         <div className="absolute top-6 h-1.5 w-full rounded-full bg-sand-100" />
@@ -426,7 +431,7 @@ function BandLadder({ bands, income }: { bands: Record<string, number>; income: 
           <div className={`mx-auto h-3 w-px ${below60 ? 'bg-seal' : 'bg-gold'}`} />
         </div>
       </div>
-      <p className="mt-1 text-[10px] text-sand-500">Only the <span className="font-semibold text-brand">60%</span> band is the scored threshold. Other bands are HUD reference context.</p>
+      <p className="mt-1 text-[10px] text-sand-500">{tr(lang, 'ladder_note_a')} <span className="font-semibold text-brand">60%</span> {tr(lang, 'ladder_note_b')}</p>
     </div>
   );
 }
@@ -439,41 +444,43 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: 'se
 // Guided progress — always names the single next action so a first-timer never wonders what to do.
 function Completeness({ hasDoc, incomeConfirmed, sizeConfirmed, hasResult, onCompute }:
   { hasDoc: boolean; incomeConfirmed: boolean; sizeConfirmed: boolean; hasResult: boolean; onCompute: () => void }) {
+  const [lang] = useLang();
   const steps = [hasDoc, incomeConfirmed, sizeConfirmed, hasResult];
   const done = steps.filter(Boolean).length;
   const pct = Math.round((done / steps.length) * 100);
   let next: React.ReactNode;
-  if (!hasDoc) next = 'Add your first document — a pay stub works well.';
-  else if (!incomeConfirmed) next = 'Confirm your income fields (gross pay and pay frequency).';
-  else if (!sizeConfirmed) next = 'Add an application with your household size, then confirm it.';
-  else if (!hasResult) next = <>You have what you need — <button onClick={onCompute} className="font-semibold text-brand underline">compute your comparison</button>.</>;
-  else next = <>All set. Head to <a href="/prepare" className="font-semibold text-brand underline">Prepare</a> to download your packet.</>;
+  if (!hasDoc) next = tr(lang, 'next_add_doc');
+  else if (!incomeConfirmed) next = tr(lang, 'next_income');
+  else if (!sizeConfirmed) next = tr(lang, 'next_size');
+  else if (!hasResult) next = <>{tr(lang, 'next_compute_a')} <button onClick={onCompute} className="font-semibold text-brand underline">{tr(lang, 'next_compute_link')}</button>{tr(lang, 'next_compute_b')}</>;
+  else next = <>{tr(lang, 'next_done_a')} <a href="/prepare" className="font-semibold text-brand underline">{tr(lang, 'next_done_link')}</a> {tr(lang, 'next_done_b')}</>;
   return (
     <div className="mb-3 rounded-xl border border-sand-200 bg-surface p-3 shadow-sm">
       <div className="flex items-center justify-between text-xs">
-        <span className="font-medium text-ink">You’re {pct}% ready</span>
+        <span className="font-medium text-ink">{tr(lang, 'ready_pct').replace('{pct}', String(pct))}</span>
         <span className="font-mono text-sand-500">{done}/4</span>
       </div>
       <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-sand-100"><div className="h-full rounded-full bg-seal transition-all" style={{ width: `${pct}%` }} /></div>
-      <p className="mt-2 flex items-start gap-1.5 text-xs text-sand-700"><ArrowRight size={13} className="mt-0.5 shrink-0 text-brand" /> <span><b>Next:</b> {next}</span></p>
+      <p className="mt-2 flex items-start gap-1.5 text-xs text-sand-700"><ArrowRight size={13} className="mt-0.5 shrink-0 text-brand" /> <span><b>{tr(lang, 'next_word')}</b> {next}</span></p>
     </div>
   );
 }
 
 // Deterministic plain-language summary — built from the computed values, so it can never state a verdict.
 function PlainEnglish({ result }: { result: Record<string, unknown> }) {
+  const [lang] = useLang();
   const s = result.submission as { annualized_income: number; comparison: string };
   const size = result.household_size as number | undefined;
   const threshold = (result.bands as Record<string, number> | null)?.['60'];
   const income = s.annualized_income;
   return (
     <div className="mx-4 mt-4 rounded-xl border border-sand-200 bg-paper p-4">
-      <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-sand-500"><MessageSquareText size={13} className="text-brand" /> In plain English</div>
+      <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-sand-500"><MessageSquareText size={13} className="text-brand" /> {tr(lang, 'plain_title')}</div>
       {s.comparison === 'no_frozen_threshold' ? (
-        <p className="text-sm leading-relaxed text-ink-soft">The published table only covers households of 1–8, so there’s no 60% <Term k="threshold">limit</Term> for a household of {size ?? 'this size'}. This case goes to <b>human review</b> — a housing authority handles households outside the table.</p>
+        <p className="text-sm leading-relaxed text-ink-soft">{tr(lang, 'plain_notable')} {size ?? (lang === 'es' ? 'este tamaño' : 'this size')}{tr(lang, 'plain_review')}</p>
       ) : (
         <p className="text-sm leading-relaxed text-ink-soft">
-          Your documented annual income is <b className="font-mono">${income.toLocaleString()}</b>. The published 60% <Term k="threshold">limit</Term> for a household of {size} is <b className="font-mono">${(threshold ?? 0).toLocaleString()}</b>. Your income is <b>{s.comparison === 'below_or_equal' ? 'at or below' : 'above'}</b> that number. This is a <Term k="comparison">comparison</Term> to a published figure — <b>a housing authority makes the final decision.</b>
+          {tr(lang, 'plain_income')} <b className="font-mono">${income.toLocaleString()}</b>{tr(lang, 'plain_limit_a')} {size} {tr(lang, 'plain_limit_b')} <b className="font-mono">${(threshold ?? 0).toLocaleString()}</b>{tr(lang, 'plain_isnt')} <b>{s.comparison === 'below_or_equal' ? tr(lang, 'plain_below') : tr(lang, 'plain_above')}</b> {tr(lang, 'plain_that')} <b>{tr(lang, 'plain_decides')}</b>
         </p>
       )}
     </div>
