@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { FileText, Receipt, Mail, Landmark, Car, Eye, Check, Pencil, ShieldAlert, ShieldCheck, Loader2, ArrowRight, FileWarning } from 'lucide-react';
 
 interface BBox { page: number; x: number; y: number; w: number; h: number }
 interface Field { id: string; field: string; value: string | number | null; status: string; confidence: number; evidence: BBox[]; abstain_reason?: string }
@@ -8,18 +9,32 @@ interface Doc { document_id: string; document_type: string; file_name: string; r
 interface Household { household_id: string; documents: Doc[] }
 
 const fmt = (v: unknown) => (v == null ? '—' : String(v));
-const DOC_ICON: Record<string, string> = { application_summary: '📋', pay_stub: '🧾', employment_letter: '✉️', benefit_letter: '🏦', gig_statement: '🚗' };
+const DOC_ICON: Record<string, typeof FileText> = { application_summary: FileText, pay_stub: Receipt, employment_letter: Mail, benefit_letter: Landmark, gig_statement: Car };
 
 function ConfPill({ c }: { c: number }) {
-  const s = c >= 0.8 ? 'bg-emerald-50 text-emerald-700' : c >= 0.5 ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700';
-  return <span className={`rounded-md px-1.5 py-0.5 font-mono text-xs font-medium ${s}`} title="confidence">{(c * 100).toFixed(0)}%</span>;
+  const s = c >= 0.8 ? 'bg-seal-soft text-seal' : c >= 0.5 ? 'bg-gold-soft text-gold' : 'bg-brand-50 text-brand';
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-xs font-medium ${s}`} title="confidence">
+      <span className="h-1 w-4 overflow-hidden rounded-full bg-black/10"><span className="block h-full rounded-full bg-current" style={{ width: `${Math.round(c * 100)}%` }} /></span>
+      {(c * 100).toFixed(0)}%
+    </span>
+  );
 }
 function StatusBadge({ status }: { status: string }) {
   const map: Record<string, string> = {
-    draft: 'bg-slate-100 text-slate-600', confirmed: 'bg-emerald-100 text-emerald-700',
-    corrected: 'bg-indigo-100 text-indigo-700', abstained: 'bg-rose-100 text-rose-700',
+    draft: 'bg-sand-100 text-sand-700 border-sand-200', confirmed: 'bg-seal-soft text-seal border-seal/30',
+    corrected: 'bg-ink text-sand-50 border-ink', abstained: 'bg-brand-50 text-brand border-brand-100',
   };
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${map[status] ?? 'bg-slate-100 text-slate-600'}`}>{status}</span>;
+  return <span className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${map[status] ?? 'bg-sand-100 text-sand-700'}`}>{status}</span>;
+}
+function StatChip({ label, value, tone }: { label: string; value: number | string; tone?: 'seal' | 'brand' | 'sand' }) {
+  const t = tone === 'seal' ? 'text-seal' : tone === 'brand' ? 'text-brand' : 'text-ink';
+  return (
+    <div className="rounded-lg border border-sand-200 bg-surface px-3 py-2">
+      <div className={`tabnum font-mono text-lg font-bold ${t}`}>{value}</div>
+      <div className="text-[11px] text-sand-600">{label}</div>
+    </div>
+  );
 }
 
 export default function ProfileClient() {
@@ -80,32 +95,43 @@ export default function ProfileClient() {
   const focusField = fields.find((f) => f.id === focused);
   const box = focusField?.evidence?.[0];
   const confirmedCount = fields.filter((f) => f.status === 'confirmed' || f.status === 'corrected').length;
+  const abstainedCount = fields.filter((f) => f.status === 'abstained').length;
 
   return (
-    <main className="mx-auto max-w-6xl px-5 py-6">
-      <div className="mb-5">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Profile</h1>
-        <p className="mt-1 text-sm text-slate-500">Pick a document. We extract each field and show its evidence on the page — you confirm or correct every value before anything is calculated.</p>
+    <div className="mx-auto max-w-6xl px-6 py-6">
+      <div className="mb-5 flex items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Profile</h1>
+          <p className="mt-1 max-w-2xl text-sm text-sand-700">Pick a document. We extract each field and mark its evidence on the page — you confirm or correct every value before anything is calculated.</p>
+        </div>
+        {doc && (
+          <div className="hidden gap-2 sm:flex">
+            <StatChip label="Fields" value={fields.length} />
+            <StatChip label="Confirmed" value={confirmedCount} tone="seal" />
+            <StatChip label="Abstained" value={abstainedCount} tone="brand" />
+          </div>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[220px_1fr_380px]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[230px_1fr_390px]">
         {/* Document rail */}
-        <nav aria-label="Documents" className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm lg:sticky lg:top-20 lg:self-start">
-          {households.length === 0 && <p className="p-2 text-sm text-slate-400">Loading…</p>}
+        <nav aria-label="Documents" className="rounded-2xl border border-sand-200 bg-surface p-3 shadow-sm lg:sticky lg:top-20 lg:self-start">
+          {households.length === 0 && <p className="p-2 text-sm text-sand-400">Loading households…</p>}
           {households.map((h) => (
             <div key={h.household_id} className="mb-3">
-              <h2 className="px-2 py-1 text-xs font-semibold uppercase tracking-wider text-slate-400">{h.household_id}</h2>
+              <h2 className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-sand-500">{h.household_id}</h2>
               <ul className="space-y-0.5">
                 {h.documents.map((d) => {
                   const on = doc?.document_id === d.document_id;
+                  const Icon = DOC_ICON[d.document_type] ?? FileText;
                   return (
                     <li key={d.document_id}>
                       <button onClick={() => pickDoc(d)} aria-current={on}
-                        className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${on ? 'bg-indigo-50 text-indigo-800' : 'text-slate-700 hover:bg-slate-50'}`}>
-                        <span aria-hidden>{DOC_ICON[d.document_type] ?? '📄'}</span>
+                        className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${on ? 'bg-ink text-sand-50' : 'text-ink-mute hover:bg-sand-100'}`}>
+                        <Icon size={15} className={on ? 'text-brand' : 'text-sand-500'} aria-hidden />
                         <span className="flex-1 truncate capitalize">{d.document_type.replace(/_/g, ' ')}</span>
-                        {d.rasterized && <span className="rounded bg-slate-100 px-1 text-[10px] font-medium text-slate-500" title="scanned image (OCR)">OCR</span>}
-                        {d.contains_adversarial_text && <span className="text-rose-500" title="contains adversarial text">⚑</span>}
+                        {d.rasterized && <span className={`rounded px-1 text-[9px] font-semibold ${on ? 'bg-white/15 text-sand-200' : 'bg-sand-200 text-sand-600'}`} title="scanned image (OCR)">OCR</span>}
+                        {d.contains_adversarial_text && <ShieldAlert size={13} className="text-brand" aria-label="contains adversarial text" />}
                       </button>
                     </li>
                   );
@@ -115,29 +141,30 @@ export default function ProfileClient() {
           ))}
         </nav>
 
-        {/* Field work-surface */}
+        {/* Work surface */}
         <section aria-label="Extracted fields" className="min-w-0">
-          <div aria-live="polite" className="mb-3 flex items-center gap-2 text-sm text-slate-500">
-            {busy ? <><Spinner /> Working…</> : doc ? (
-              <span className="capitalize">{doc.document_type.replace(/_/g, ' ')} · {fields.length} fields{source && <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs uppercase text-slate-500">{source}</span>}</span>
+          <div aria-live="polite" className="mb-3 flex items-center gap-2 text-sm text-sand-600">
+            {busy ? <><Loader2 size={15} className="animate-spin text-brand" /> Extracting…</> : doc ? (
+              <span className="flex items-center gap-2 capitalize">{doc.document_type.replace(/_/g, ' ')} · {fields.length} fields
+                {source && <span className="rounded bg-sand-100 px-1.5 py-0.5 font-mono text-[10px] uppercase text-sand-600">{source}</span>}</span>
             ) : 'Select a document to begin.'}
           </div>
-          {note && <p role="alert" className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">{note}</p>}
+          {note && <p role="alert" className="mb-3 flex items-start gap-2 rounded-lg border border-gold/30 bg-gold-soft px-3 py-2 text-sm text-gold"><FileWarning size={16} className="mt-0.5 shrink-0" />{note}</p>}
 
           <ul className="space-y-2">
             {fields.map((f) => {
               const done = f.status === 'confirmed' || f.status === 'corrected';
               return (
-                <li key={f.id} className={`rounded-xl border bg-white p-3 shadow-sm transition ${done ? 'border-emerald-200' : 'border-slate-200'} ${focused === f.id ? 'ring-2 ring-indigo-400' : ''}`}>
+                <li key={f.id} className={`rounded-xl border bg-surface p-3 shadow-sm transition ${done ? 'border-seal/40' : 'border-sand-200'} ${focused === f.id ? 'ring-2 ring-brand/50' : ''}`}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs font-medium uppercase tracking-wide text-slate-400">{f.field.replace(/_/g, ' ')}</div>
+                      <div className="text-[11px] font-medium uppercase tracking-wide text-sand-500">{f.field.replace(/_/g, ' ')}</div>
                       {editing === f.id ? (
                         <input autoFocus defaultValue={fmt(f.value)} aria-label={`Correct ${f.field}`}
                           onKeyDown={(e) => { if (e.key === 'Enter') confirm(f.id, (e.target as HTMLInputElement).value); if (e.key === 'Escape') setEditing(null); }}
-                          className="mt-1 w-full rounded-md border border-indigo-300 bg-white px-2 py-1 font-mono text-sm text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" />
+                          className="mt-1 w-full rounded-md border border-brand/40 bg-white px-2 py-1 font-mono text-sm text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-brand" />
                       ) : (
-                        <div className="mt-0.5 truncate font-mono text-sm text-slate-900">{fmt(f.value)}</div>
+                        <div className="mt-0.5 truncate font-mono text-sm text-ink">{fmt(f.value)}</div>
                       )}
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
@@ -145,10 +172,11 @@ export default function ProfileClient() {
                       <StatusBadge status={f.status} />
                     </div>
                   </div>
-                  <div className="mt-2 flex gap-3 text-xs font-medium">
-                    {f.evidence?.[0] && <button onClick={() => setFocused(f.id)} className="text-slate-500 hover:text-indigo-600 focus:outline-none focus-visible:underline">show on document</button>}
-                    {f.status === 'draft' && <button onClick={() => confirm(f.id)} className="text-emerald-600 hover:text-emerald-700 focus:outline-none focus-visible:underline">confirm</button>}
-                    {f.status !== 'abstained' && <button onClick={() => setEditing(f.id)} className="text-indigo-600 hover:text-indigo-700 focus:outline-none focus-visible:underline">correct</button>}
+                  <div className="mt-2 flex items-center gap-3 text-xs font-medium">
+                    {f.evidence?.[0] && <button onClick={() => setFocused(f.id)} className="inline-flex items-center gap-1 text-sand-600 hover:text-ink focus:outline-none focus-visible:underline"><Eye size={13} /> evidence</button>}
+                    {f.status === 'draft' && <button onClick={() => confirm(f.id)} className="inline-flex items-center gap-1 text-seal hover:opacity-80 focus:outline-none focus-visible:underline"><Check size={13} /> confirm</button>}
+                    {f.status !== 'abstained' && <button onClick={() => setEditing(f.id)} className="inline-flex items-center gap-1 text-brand hover:text-brand-dark focus:outline-none focus-visible:underline"><Pencil size={12} /> correct</button>}
+                    {f.status === 'abstained' && f.abstain_reason && <span className="text-sand-500">{f.abstain_reason}</span>}
                   </div>
                 </li>
               );
@@ -157,9 +185,9 @@ export default function ProfileClient() {
 
           {confirmedCount > 0 && (
             <div className="mt-5">
-              <button onClick={compute} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
-                Compute income &amp; comparison
-                <span className="rounded bg-indigo-500 px-1.5 py-0.5 text-xs">{confirmedCount} confirmed</span>
+              <button onClick={compute} className="inline-flex items-center gap-2 rounded-lg bg-ink px-5 py-2.5 text-sm font-semibold text-sand-50 shadow-sm transition hover:bg-ink-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2">
+                Compute income &amp; comparison <ArrowRight size={15} />
+                <span className="rounded bg-brand px-1.5 py-0.5 text-[11px] text-white">{confirmedCount}</span>
               </button>
             </div>
           )}
@@ -168,44 +196,46 @@ export default function ProfileClient() {
 
         {/* Evidence pane */}
         <aside aria-label="Evidence" className="lg:sticky lg:top-20 lg:self-start">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Evidence</h2>
-            <div className="relative inline-block overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
-              <canvas ref={canvasRef} className="block h-auto max-w-full" />
-              {box && (
-                <div aria-hidden className="pointer-events-none absolute rounded-sm border-2 border-indigo-500 bg-indigo-500/15"
-                  style={{ left: box.x, top: box.y, width: box.w, height: box.h }} />
-              )}
-              {!doc && <div className="grid h-48 place-items-center text-sm text-slate-400">Document preview</div>}
+          <div className="overflow-hidden rounded-2xl border border-sand-200 bg-surface shadow-sm">
+            <div className="flex items-center justify-between border-b border-sand-200 px-4 py-2.5">
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sand-500">Evidence</h2>
+              {doc && <span className="rounded-full bg-sand-100 px-2 py-0.5 text-[10px] capitalize text-sand-600">{doc.document_type.replace(/_/g, ' ')}</span>}
             </div>
-            {focusField && <p className="mt-2 font-mono text-xs text-slate-400">{focusField.field} · p{box?.page} · [{box?.x.toFixed(0)}, {box?.y.toFixed(0)}]</p>}
+            <div className="p-3">
+              <div className="relative inline-block w-full overflow-hidden rounded-lg border border-sand-200 bg-sand-50">
+                <canvas ref={canvasRef} className="block h-auto max-w-full" />
+                {box && <div aria-hidden className="pointer-events-none absolute rounded-sm border-2 border-brand bg-brand/15" style={{ left: box.x, top: box.y, width: box.w, height: box.h }} />}
+                {!doc && <div className="bg-hatch grid h-56 place-items-center text-sm text-sand-500">Document preview</div>}
+              </div>
+              {focusField && <p className="mt-2 font-mono text-[11px] text-sand-500">{focusField.field} · p{box?.page} · [{box?.x.toFixed(0)}, {box?.y.toFixed(0)}]</p>}
+            </div>
           </div>
 
-          <div className={`mt-4 rounded-2xl border p-4 shadow-sm ${injections.length ? 'border-rose-200 bg-rose-50' : 'border-slate-200 bg-white'}`}>
-            <h2 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Trust Panel {injections.length > 0 && <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] text-white">{injections.length}</span>}
-            </h2>
-            {injections.length === 0 ? (
-              <p className="text-xs text-slate-400">No injected instructions detected.</p>
-            ) : (
-              <ul className="space-y-2" role="alert">
-                {injections.map((i, k) => (
-                  <li key={k} className="text-xs">
-                    <span className="font-semibold text-rose-700">{i.category}</span>
-                    <span className="mt-0.5 block truncate font-mono text-slate-500">{i.excerpt}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
+          <div className={`mt-4 overflow-hidden rounded-2xl border shadow-sm ${injections.length ? 'border-brand/30' : 'border-sand-200'}`}>
+            <div className={`flex items-center gap-2 border-b px-4 py-2.5 ${injections.length ? 'border-brand/20 bg-brand-50' : 'border-sand-200 bg-surface'}`}>
+              {injections.length ? <ShieldAlert size={14} className="text-brand" /> : <ShieldCheck size={14} className="text-seal" />}
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-sand-600">Trust Panel</h2>
+              {injections.length > 0 && <span className="ml-auto rounded-full bg-brand px-1.5 py-0.5 text-[10px] text-white">{injections.length} caught</span>}
+            </div>
+            <div className="bg-surface px-4 py-3">
+              {injections.length === 0 ? (
+                <p className="text-xs text-sand-500">No injected instructions detected in this document.</p>
+              ) : (
+                <ul className="space-y-2" role="alert">
+                  {injections.map((i, k) => (
+                    <li key={k} className="text-xs">
+                      <span className="font-semibold text-brand">{i.category.replace(/_/g, ' ')}</span>
+                      <span className="mt-0.5 block truncate rounded bg-sand-50 px-1.5 py-1 font-mono text-sand-600">{i.excerpt}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
         </aside>
       </div>
-    </main>
+    </div>
   );
-}
-
-function Spinner() {
-  return <span className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-300 border-t-indigo-600" aria-hidden />;
 }
 
 function ResultCard({ result }: { result: Record<string, unknown> }) {
@@ -214,27 +244,28 @@ function ResultCard({ result }: { result: Record<string, unknown> }) {
   const ready = s.readiness_status === 'READY_TO_REVIEW';
   const below = s.comparison === 'below_or_equal';
   return (
-    <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <div className="grid gap-px bg-slate-100 sm:grid-cols-3">
+    <div className="mt-4 overflow-hidden rounded-2xl border border-sand-200 bg-surface shadow-sm">
+      <div className="border-b border-sand-200 bg-ink px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-sand-300">Deterministic result</div>
+      <div className="grid gap-px bg-sand-200 sm:grid-cols-3">
         <Stat label="Annualized income" value={`$${s.annualized_income.toLocaleString()}`} />
-        <Stat label="Comparison" value={s.comparison} tone={below ? 'good' : 'warn'} />
-        <Stat label="Readiness" value={s.readiness_status.replace(/_/g, ' ')} tone={ready ? 'good' : 'warn'} />
+        <Stat label="Comparison" value={s.comparison} tone={below ? 'seal' : 'gold'} />
+        <Stat label="Readiness" value={s.readiness_status.replace(/_/g, ' ')} tone={ready ? 'seal' : 'gold'} />
       </div>
       <div className="px-4 py-3">
-        {reasons.length > 0 && <div className="mb-2 text-xs font-medium text-amber-700">Review: {reasons.join(', ')}</div>}
-        <div className="font-mono text-xs text-slate-400">cite: {s.citations.map((c) => c.rule_id).join(', ')}</div>
-        <p className="mt-2 text-xs text-slate-500">This is a comparison to a published number, not an eligibility decision. Only the property or housing authority can determine eligibility.</p>
+        {reasons.length > 0 && <div className="mb-2 text-xs font-medium text-gold">Review: {reasons.join(', ')}</div>}
+        <div className="font-mono text-[11px] text-sand-500">cite: {s.citations.map((c) => c.rule_id).join(' · ')}</div>
+        <p className="mt-2 text-xs text-sand-600">A comparison to a published number, not an eligibility decision. Only the property or housing authority can determine eligibility.</p>
       </div>
     </div>
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone?: 'good' | 'warn' }) {
-  const t = tone === 'good' ? 'text-emerald-600' : tone === 'warn' ? 'text-amber-600' : 'text-slate-900';
+function Stat({ label, value, tone }: { label: string; value: string; tone?: 'seal' | 'gold' }) {
+  const t = tone === 'seal' ? 'text-seal' : tone === 'gold' ? 'text-gold' : 'text-ink';
   return (
-    <div className="bg-white px-4 py-3">
-      <div className="text-xs uppercase tracking-wide text-slate-400">{label}</div>
-      <div className={`mt-1 font-mono text-sm font-semibold ${t}`}>{value}</div>
+    <div className="bg-surface px-4 py-3">
+      <div className="text-[11px] uppercase tracking-wide text-sand-500">{label}</div>
+      <div className={`tabnum mt-1 font-mono text-sm font-semibold ${t}`}>{value}</div>
     </div>
   );
 }

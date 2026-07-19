@@ -1,29 +1,58 @@
 @import "tailwindcss";
 
-/* Light, modern design system. Inter for text, JetBrains Mono for figures. */
+/* ── Enterprise palette: warm near-black, brand red, sand (#B8B1A9), muted seal/gold ── */
 @theme {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jbmono), ui-monospace, "SFMono-Regular", monospace;
+
+  --color-ink: #1A1611;
+  --color-ink-soft: #2E2820;
+  --color-ink-mute: #4A433A;
+
+  --color-paper: #ECE8E0;
+  --color-surface: #FBFAF7;
+
+  --color-sand-50: #F4F1EC;
+  --color-sand-100: #E9E4DB;
+  --color-sand-200: #DAD3C7;
+  --color-sand-300: #C9C1B4;
+  --color-sand-400: #B8B1A9;
+  --color-sand-500: #A39B90;
+  --color-sand-600: #857D72;
+  --color-sand-700: #655E54;
+  --color-sand-800: #47413A;
+
+  --color-brand: #B23A2E;
+  --color-brand-dark: #8E2A20;
+  --color-brand-50: #F6E7E4;
+  --color-brand-100: #EBCBC5;
+
+  --color-seal: #3F6B54;
+  --color-seal-soft: #E4EDE7;
+  --color-gold: #A9741C;
+  --color-gold-soft: #F3E8D2;
 }
 
-html {
-  color-scheme: light;
-  scroll-behavior: smooth;
-}
+html { color-scheme: light; scroll-behavior: smooth; }
 
 body {
-  background: #f8fafc;
-  color: #0f172a;
+  background: var(--color-paper);
+  color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
-/* Soft dotted background texture for depth. */
+/* Fine paper grid for depth on empty surfaces. */
 .bg-grid {
-  background-image: radial-gradient(#e2e8f0 1px, transparent 1px);
-  background-size: 22px 22px;
+  background-image: radial-gradient(rgba(101, 94, 84, 0.14) 1px, transparent 1px);
+  background-size: 20px 20px;
 }
+.bg-hatch {
+  background-image: repeating-linear-gradient(135deg, rgba(101, 94, 84, 0.05) 0 1px, transparent 1px 9px);
+}
+
+.tabnum { font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

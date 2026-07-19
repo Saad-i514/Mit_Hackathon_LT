@@ -1,18 +1,20 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { CheckCircle2, XCircle, AlertTriangle, HelpCircle, Download, Trash2, ClipboardList, ShieldCheck } from 'lucide-react';
 
 interface CField { documentId: string; field: string; value: string | null }
 interface ChecklistItem { doc_type: string; status: string; label: string; anchor?: string | null }
 interface Trace { label: string; operation?: string; result: number | string; unit: string }
-interface ComputeResult { submission?: { household_id: string; annualized_income: number; comparison: string; readiness_status: string; citations: { rule_id: string; source_locator: string; effective_date: string | null }[] }; review_reasons?: string[]; traces?: Trace[]; error?: string }
+interface ComputeResult { submission?: { household_id: string; annualized_income: number; comparison: string; readiness_status: string; citations: { rule_id: string; source_locator: string; effective_date: string | null }[] }; review_reasons?: string[]; traces?: Trace[]; household_size?: number; error?: string }
 
 const SENSITIVE = new Set(['person_name', 'address']);
-const STATUS_STYLE: Record<string, { icon: string; cls: string }> = {
-  present: { icon: '✓', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  missing: { icon: '✕', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
-  expired: { icon: '⚠', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
-  unknown: { icon: '?', cls: 'bg-slate-50 text-slate-600 border-slate-200' },
-};
+const ST = {
+  present: { Icon: CheckCircle2, cls: 'text-seal', chip: 'bg-seal-soft text-seal border-seal/30' },
+  missing: { Icon: XCircle, cls: 'text-brand', chip: 'bg-brand-50 text-brand border-brand-100' },
+  expired: { Icon: AlertTriangle, cls: 'text-gold', chip: 'bg-gold-soft text-gold border-gold/30' },
+  unknown: { Icon: HelpCircle, cls: 'text-sand-500', chip: 'bg-sand-100 text-sand-600 border-sand-200' },
+} as const;
+const stOf = (s: string) => ST[s as keyof typeof ST] ?? ST.unknown;
 
 export default function PrepareClient() {
   const [fields, setFields] = useState<CField[]>([]);
@@ -38,7 +40,7 @@ export default function PrepareClient() {
     const font = await pdf.embedFont(StandardFonts.Helvetica);
     const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
     let page = pdf.addPage([612, 792]); let y = 752;
-    const ink = rgb(0.06, 0.09, 0.16);
+    const ink = rgb(0.10, 0.086, 0.066);
     const line = (t: string, size = 10, f = font) => { if (y < 48) { page = pdf.addPage([612, 792]); y = 752; } page.drawText(t, { x: 42, y, size, font: f, color: ink }); y -= size + 6; };
     line('RealDoor — Readiness Packet', 18, bold);
     line(`Renter-prepared. This is NOT an application and NOT an eligibility decision.  ${new Date().toISOString().slice(0, 10)}`, 9);
@@ -55,7 +57,7 @@ export default function PrepareClient() {
       y -= 6;
     }
     if (included('citations') && compute?.submission) { line('Citations', 13, bold); for (const c of compute.submission.citations) line(`  ${c.rule_id} · ${c.source_locator}${c.effective_date ? ' · eff. ' + c.effective_date : ''}`); y -= 6; }
-    if (included('checklist') && checklist) { line('Checklist', 13, bold); for (const it of checklist.items) line(`  ${STATUS_STYLE[it.status]?.icon ?? '·'} ${it.doc_type.replace(/_/g, ' ')} — ${it.label}`); }
+    if (included('checklist') && checklist) { line('Checklist', 13, bold); for (const it of checklist.items) line(`  ${it.status.toUpperCase()} · ${it.doc_type.replace(/_/g, ' ')} — ${it.label}`); }
     const bytes = await pdf.save();
     const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }));
     const a = document.createElement('a'); a.href = url; a.download = 'realdoor-readiness-packet.pdf'; a.click(); URL.revokeObjectURL(url);
@@ -67,27 +69,43 @@ export default function PrepareClient() {
   }
 
   const SECTIONS = [['fields', 'Confirmed fields'], ['calc', 'Calculation'], ['result', 'Comparison'], ['citations', 'Citations'], ['checklist', 'Checklist']] as const;
-  const hasData = !!compute?.submission;
+  const sub = compute?.submission;
+  const threshold = compute?.traces?.find((t) => /limit/i.test(t.label))?.result;
 
   return (
-    <main className="mx-auto max-w-3xl px-5 py-10">
-      <h1 className="text-2xl font-bold tracking-tight text-slate-900">Prepare</h1>
-      <p className="mt-1 text-sm text-slate-500">Review the checklist, choose what to include, and download a packet you control. No send path exists — download only.</p>
+    <div className="mx-auto max-w-5xl px-6 py-6">
+      <div className="mb-5">
+        <h1 className="text-2xl font-bold tracking-tight text-ink">Prepare</h1>
+        <p className="mt-1 max-w-2xl text-sm text-sand-700">Review the checklist, choose what to include, and download a packet you control. No send path exists — download only.</p>
+      </div>
+
+      {/* KPI tiles */}
+      {sub && (
+        <div className="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-sand-200 bg-sand-200 sm:grid-cols-4">
+          <Kpi label="Household" value={sub.household_id + (compute?.household_size ? ` · size ${compute.household_size}` : '')} />
+          <Kpi label="Annualized income" value={`$${sub.annualized_income.toLocaleString()}`} />
+          <Kpi label="60% threshold" value={typeof threshold === 'number' ? `$${threshold.toLocaleString()}` : '—'} />
+          <Kpi label="Readiness" value={sub.readiness_status.replace(/_/g, ' ')} tone={sub.readiness_status === 'READY_TO_REVIEW' ? 'seal' : 'gold'} />
+        </div>
+      )}
 
       {/* Checklist */}
-      <section aria-label="Checklist" className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-800">Document checklist{checklist?.household_id ? <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">{checklist.household_id}</span> : null}</h2>
+      <section aria-label="Checklist" className="rounded-2xl border border-sand-200 bg-surface p-5 shadow-sm">
+        <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-ink"><ClipboardList size={16} className="text-brand" /> Document checklist
+          {checklist?.household_id && <span className="rounded-full bg-sand-100 px-2 py-0.5 text-xs font-medium text-sand-600">{checklist.household_id}</span>}
+          {checklist?.cutoff && <span className="ml-auto text-[11px] text-sand-500">current if dated ≥ <span className="font-mono">{checklist.cutoff}</span></span>}
+        </h2>
         {!checklist?.items?.length ? (
-          <p className="text-sm text-slate-400">Confirm some fields in <a href="/profile" className="text-indigo-600 underline">Profile</a> first.</p>
+          <p className="text-sm text-sand-500">Confirm some fields in <a href="/profile" className="font-medium text-brand underline">Profile</a> first.</p>
         ) : (
-          <ul className="space-y-2">
+          <ul className="divide-y divide-sand-100">
             {checklist.items.map((it) => {
-              const st = STATUS_STYLE[it.status] ?? STATUS_STYLE.unknown!;
+              const s = stOf(it.status);
               return (
-                <li key={it.doc_type} className="flex items-center gap-3">
-                  <span className={`grid h-6 w-6 place-items-center rounded-full border text-xs font-bold ${st.cls}`} aria-hidden>{st.icon}</span>
-                  <span className="text-sm font-medium capitalize text-slate-800">{it.doc_type.replace(/_/g, ' ')}</span>
-                  <span className="text-xs text-slate-400">— {it.label}</span>
+                <li key={it.doc_type} className="flex items-center gap-3 py-2.5">
+                  <s.Icon size={18} className={s.cls} aria-hidden />
+                  <span className="text-sm font-medium capitalize text-ink">{it.doc_type.replace(/_/g, ' ')}</span>
+                  <span className={`ml-auto rounded-full border px-2 py-0.5 text-[11px] font-medium ${s.chip}`}>{it.label}</span>
                 </li>
               );
             })}
@@ -95,37 +113,49 @@ export default function PrepareClient() {
         )}
       </section>
 
-      {/* Packet */}
-      {hasData && (
-        <section aria-label="Packet" className="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="mb-3 text-sm font-semibold text-slate-800">Build your packet</h2>
-          <div className="flex flex-wrap gap-3">
+      {/* Packet builder */}
+      {sub && (
+        <section aria-label="Packet" className="mt-5 rounded-2xl border border-sand-200 bg-surface p-5 shadow-sm">
+          <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-ink"><ShieldCheck size={16} className="text-seal" /> Build your packet</h2>
+          <div className="flex flex-wrap gap-2">
             {SECTIONS.map(([k, label]) => (
-              <label key={k} className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-700">
-                <input type="checkbox" checked={included(k)} onChange={() => toggle(k)} className="h-4 w-4 rounded accent-indigo-600" /> {label}
+              <label key={k} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm transition ${included(k) ? 'border-ink bg-ink text-sand-50' : 'border-sand-200 text-sand-700 hover:bg-sand-50'}`}>
+                <input type="checkbox" checked={included(k)} onChange={() => toggle(k)} className="sr-only" /> {label}
               </label>
             ))}
           </div>
-          <div className="mt-3 flex flex-wrap gap-3">
+          <div className="mt-3 flex flex-wrap gap-2">
             {[...SENSITIVE].map((f) => fields.some((x) => x.field === f) && (
-              <label key={f} className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-sm text-rose-700">
-                <input type="checkbox" checked={included(f)} onChange={() => toggle(f)} className="h-4 w-4 rounded accent-rose-600" /> include {f.replace('_', ' ')} <span className="text-xs">(sensitive · off by default)</span>
+              <label key={f} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-sm transition ${included(f) ? 'border-brand bg-brand text-white' : 'border-brand/40 bg-brand-50 text-brand'}`}>
+                <input type="checkbox" checked={included(f)} onChange={() => toggle(f)} className="sr-only" /> {f.replace('_', ' ')} <span className="text-[10px] opacity-80">sensitive</span>
               </label>
             ))}
           </div>
-          <button onClick={download} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
-            <span aria-hidden>⬇</span> Download packet (PDF)
+          <button onClick={download} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2">
+            <Download size={16} /> Download packet (PDF)
           </button>
         </section>
       )}
 
       {/* Danger zone */}
-      <section aria-label="Delete session" className="mt-5 rounded-2xl border border-rose-200 bg-rose-50/50 p-5">
-        <h2 className="text-sm font-semibold text-rose-800">Delete everything</h2>
-        <p className="mt-1 text-sm text-rose-700/80">Hard-deletes all fields and crypto-shreds the encryption key. This cannot be undone.</p>
-        <button onClick={del} className="mt-3 rounded-lg border border-rose-300 bg-white px-4 py-2 text-sm font-semibold text-rose-700 shadow-sm transition hover:bg-rose-600 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500">Delete session</button>
-        {deleted !== null && <p role="alert" className="mt-2 font-mono text-sm text-emerald-700">✓ Deleted {deleted} field rows. Row count is now zero.</p>}
+      <section aria-label="Delete session" className="mt-5 rounded-2xl border border-brand/30 bg-brand-50/60 p-5">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-brand"><Trash2 size={16} /> Delete everything</h2>
+        <p className="mt-1 text-sm text-brand-dark/80">Hard-deletes all fields and crypto-shreds the encryption key. This cannot be undone.</p>
+        <button onClick={del} className="mt-3 inline-flex items-center gap-2 rounded-lg border border-brand/40 bg-surface px-4 py-2 text-sm font-semibold text-brand shadow-sm transition hover:bg-brand hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+          <Trash2 size={15} /> Delete session
+        </button>
+        {deleted !== null && <p role="alert" className="mt-2 flex items-center gap-1.5 font-mono text-sm text-seal"><CheckCircle2 size={15} /> Deleted {deleted} field rows. Row count is now zero.</p>}
       </section>
-    </main>
+    </div>
+  );
+}
+
+function Kpi({ label, value, tone }: { label: string; value: string; tone?: 'seal' | 'gold' }) {
+  const t = tone === 'seal' ? 'text-seal' : tone === 'gold' ? 'text-gold' : 'text-ink';
+  return (
+    <div className="bg-surface px-4 py-3">
+      <div className="text-[11px] uppercase tracking-wide text-sand-500">{label}</div>
+      <div className={`tabnum mt-1 font-mono text-sm font-semibold ${t}`}>{value}</div>
+    </div>
   );
 }
