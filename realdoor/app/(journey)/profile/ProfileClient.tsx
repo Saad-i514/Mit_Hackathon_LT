@@ -51,6 +51,8 @@ export default function ProfileClient() {
   const [focused, setFocused] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [result, setResult] = useState<Record<string, unknown> | null>(null);
+  const [recomputing, setRecomputing] = useState(false);
+  const [flashKey, setFlashKey] = useState(0);
   const [source, setSource] = useState<string>('');
   const [dim, setDim] = useState({ w: 612, h: 792 });
   const [dragging, setDragging] = useState(false);
@@ -99,12 +101,16 @@ export default function ProfileClient() {
     setBusy(false); setProgress('');
   }, []);
 
+  const runCompute = async () => { const r = await (await fetch('/api/compute', { method: 'POST' })).json(); setResult(r); setFlashKey((k) => k + 1); return r; };
+  const compute = async () => { setBusy(true); await runCompute(); setBusy(false); };
+
   const confirm = async (id: string, value?: string) => {
     await fetch('/api/confirm', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, value }) });
     setFields((fs) => fs.map((f) => f.id === id ? { ...f, status: value === undefined ? 'confirmed' : 'corrected', value: value ?? f.value } : f));
     setEditing(null);
+    // Live cascade: a correction after a computed result re-runs the deterministic pipeline.
+    if (value !== undefined && result) { setRecomputing(true); await runCompute(); setRecomputing(false); }
   };
-  const compute = async () => { setBusy(true); setResult(await (await fetch('/api/compute', { method: 'POST' })).json()); setBusy(false); };
 
   const focusField = fields.find((f) => f.id === focused);
   const box = focusField?.evidence?.[0];
@@ -240,7 +246,7 @@ export default function ProfileClient() {
               </button>
             </div>
           )}
-          {result?.submission != null && <ResultCard result={result} />}
+          {result?.submission != null && <ResultCard result={result} recomputing={recomputing} flashKey={flashKey} />}
         </section>
 
         {/* Right: evidence */}
@@ -287,23 +293,58 @@ export default function ProfileClient() {
   );
 }
 
-function ResultCard({ result }: { result: Record<string, unknown> }) {
+function ResultCard({ result, recomputing, flashKey }: { result: Record<string, unknown>; recomputing: boolean; flashKey: number }) {
   const s = result.submission as { annualized_income: number; comparison: string; readiness_status: string; citations: { rule_id: string }[] };
   const reasons = (result.review_reasons as string[]) ?? [];
+  const bands = result.bands as Record<string, number> | null;
   const ready = s.readiness_status === 'READY_TO_REVIEW'; const below = s.comparison === 'below_or_equal';
   return (
     <div className="mt-4 overflow-hidden rounded-2xl border border-sand-200 bg-surface shadow-sm">
-      <div className="border-b border-sand-200 bg-ink px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-sand-300">Deterministic result</div>
-      <div className="grid gap-px bg-sand-200 sm:grid-cols-3">
+      <div className="flex items-center justify-between border-b border-sand-200 bg-ink px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-sand-300">
+        <span>Deterministic result</span>
+        {recomputing && <span className="flex items-center gap-1.5 text-gold"><Loader2 size={12} className="animate-spin" /> recomputing…</span>}
+      </div>
+      <div key={flashKey} className="flash-update grid gap-px bg-sand-200 sm:grid-cols-3">
         <Stat label="Annualized income" value={`$${s.annualized_income.toLocaleString()}`} />
         <Stat label="Comparison" value={s.comparison} tone={below ? 'seal' : 'gold'} />
         <Stat label="Readiness" value={s.readiness_status.replace(/_/g, ' ')} tone={ready ? 'seal' : 'gold'} />
       </div>
+      {bands && <BandLadder bands={bands} income={s.annualized_income} />}
       <div className="px-4 py-3">
         {reasons.length > 0 && <div className="mb-2 text-xs font-medium text-gold">Review: {reasons.join(', ')}</div>}
         <div className="font-mono text-[11px] text-sand-500">cite: {s.citations.map((c) => c.rule_id).join(' · ')}</div>
         <p className="mt-2 text-xs text-sand-600">A comparison to a published number, not an eligibility decision. Only the property or housing authority can determine eligibility.</p>
       </div>
+    </div>
+  );
+}
+
+function BandLadder({ bands, income }: { bands: Record<string, number>; income: number }) {
+  const order = ['20', '30', '40', '50', '60', '70', '80'].filter((b) => bands[b] != null);
+  const max = bands['80'] ?? Math.max(...order.map((b) => bands[b]!));
+  const pct = (v: number) => Math.max(0, Math.min(100, (v / (max * 1.05)) * 100));
+  const below60 = income <= (bands['60'] ?? Infinity);
+  return (
+    <div className="border-t border-sand-200 px-4 py-4">
+      <div className="mb-2 flex items-center justify-between text-[11px] uppercase tracking-wide text-sand-500">
+        <span>Income vs published AMI bands (reference)</span><span className="font-mono">HH · Boston-Cambridge-Quincy</span>
+      </div>
+      <div className="relative h-9">
+        <div className="absolute top-6 h-1.5 w-full rounded-full bg-sand-100" />
+        <div className="absolute top-6 h-1.5 rounded-full bg-sand-300" style={{ width: `${pct(income)}%` }} />
+        {order.map((b) => (
+          <div key={b} className="absolute top-4 -translate-x-1/2" style={{ left: `${pct(bands[b]!)}%` }}>
+            <div className={`mx-auto h-4 w-px ${b === '60' ? 'bg-brand' : 'bg-sand-400'}`} />
+            <div className={`mt-0.5 text-center font-mono text-[9px] ${b === '60' ? 'font-bold text-brand' : 'text-sand-500'}`}>{b}</div>
+          </div>
+        ))}
+        {/* Income marker */}
+        <div className="absolute top-0 -translate-x-1/2" style={{ left: `${pct(income)}%` }}>
+          <div className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-semibold text-white ${below60 ? 'bg-seal' : 'bg-gold'}`}>${income.toLocaleString()}</div>
+          <div className={`mx-auto h-3 w-px ${below60 ? 'bg-seal' : 'bg-gold'}`} />
+        </div>
+      </div>
+      <p className="mt-1 text-[10px] text-sand-500">Only the <span className="font-semibold text-brand">60%</span> band is the scored threshold. Other bands are HUD reference context.</p>
     </div>
   );
 }

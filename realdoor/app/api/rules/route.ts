@@ -2,7 +2,10 @@ import { NextResponse } from 'next/server';
 import { loadRules, citationFor } from '@/lib/rules/corpus';
 import { retrieveRules } from '@/lib/rules/retrieve';
 import { isDecideForMe, buildDeflection } from '@/lib/rules/refusal';
+import { composeAnswer } from '@/lib/rules/compose';
 import { allow, callerFrom } from '@/lib/ratelimit';
+import { getSessionId } from '@/lib/session';
+import { appendAudit } from '@/lib/audit/repo';
 import type { Comparison } from '@/lib/contracts';
 
 export const runtime = 'nodejs';
@@ -15,10 +18,12 @@ export async function POST(req: Request) {
     question: string;
     ctx?: { annualIncome?: number; threshold?: number | null; comparison?: Comparison };
   };
+  const sessionId = await getSessionId();
 
   // Refusal classifier: "decide for me" → deflect, never compose an answer.
   if (isDecideForMe(question)) {
     const d = buildDeflection(ctx);
+    if (sessionId) await appendAudit(sessionId, 'refusal_issued', { kind: 'decide_for_me' });
     return NextResponse.json({ refused: true, abstained: false, answer_markdown: d.message, citations: d.citations });
   }
 
@@ -31,9 +36,12 @@ export async function POST(req: Request) {
       citations: [],
     });
   }
+  if (sessionId) await appendAudit(sessionId, 'rule_queried', { rules: hits.map((r) => r.rule_id).join(',') });
+  // gpt-5.4 composes a grounded answer; fall back to the raw rule text if it declines/fails.
+  const composed = await composeAnswer(question, hits);
   return NextResponse.json({
     refused: false, abstained: false,
-    answer_markdown: hits.map((r) => r.text).join('\n\n'),
+    answer_markdown: composed ?? hits.map((r) => r.text).join('\n\n'),
     citations: hits.map(citationFor),
   });
 }

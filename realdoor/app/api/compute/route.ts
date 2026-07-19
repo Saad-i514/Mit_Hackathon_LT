@@ -14,6 +14,8 @@ import type { PayFrequency } from '@/lib/config';
 export const runtime = 'nodejs';
 
 const seed = JSON.parse(readFileSync('db/seed/mtsp-2026-boston-quincy.json', 'utf8')) as MtspSeed;
+// HUD reference seed carries all bands 20–80% (informational context; only 60% is the scored threshold).
+const refBands: Record<string, Record<string, number>> = JSON.parse(readFileSync('db/seed/mtsp-2026-boston.json', 'utf8')).byHouseholdSize;
 const rules = loadRules();
 
 export async function POST() {
@@ -63,5 +65,6 @@ export async function POST() {
     review_reasons: readiness.reasons,
     traces: [annualIncomeTrace(sources), thresholdTrace(seed, householdSize, citation60)],
     household_size: householdSize,
+    bands: refBands[String(householdSize)] ?? null,   // {20..80} reference limits for the band ladder
   });
 }
