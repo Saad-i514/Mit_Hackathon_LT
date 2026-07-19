@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { FileText, MessagesSquare, ClipboardCheck, ShieldCheck, Lock, Menu, X, CircleDot, MapPin } from 'lucide-react';
 import ConsentGate from './ConsentGate';
+import LangToggle from '../LangToggle';
 
 const NAV = [
   { href: '/profile', n: 1, label: 'Profile', sub: 'Extract & confirm', Icon: FileText },
@@ -122,6 +123,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </nav>
 
           <div className="ml-auto flex items-center gap-2">
+            <LangToggle />
             <span className="hidden items-center gap-1.5 rounded-full border border-sand-200 bg-sand-50 px-2.5 py-1 text-xs text-sand-700 lg:flex">
               <MapPin size={12} className="text-brand" /> Boston-Cambridge-Quincy, MA-NH
             </span>

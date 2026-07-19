@@ -1,56 +1,50 @@
+'use client';
 import Link from 'next/link';
 import { FileText, MessagesSquare, ClipboardCheck, ArrowRight, ShieldCheck, ScanLine, Calculator, Lock } from 'lucide-react';
 import NavBar from './NavBar';
-
-const STEPS = [
-  { n: '01', title: 'Profile', Icon: FileText, desc: 'Upload household documents. We extract allowlisted fields, show exactly where each value sits on the page, and you confirm or correct every one before anything downstream runs.' },
-  { n: '02', title: 'Understand', Icon: MessagesSquare, desc: 'Ask about LIHTC / Section 42 income qualification. Answers cite the frozen 2026 rule corpus with effective dates. Decision questions are deflected, never answered.' },
-  { n: '03', title: 'Prepare', Icon: ClipboardCheck, desc: 'See what is missing or expired against the checklist, then download a readiness packet you fully control. No send path exists anywhere in the product.' },
-];
-
-const STATS = [
-  { v: '100%', k: 'Field precision' },
-  { v: '96%', k: 'Span-locator accuracy' },
-  { v: '24', k: 'Adversarial tests' },
-  { v: '0', k: 'Eligibility verdicts' },
-];
-
-const PRINCIPLES = [
-  { Icon: ScanLine, t: 'Evidence, not assertions', d: 'Every value points to a real rectangle on the page — from the PDF text layer or OCR, never the model.' },
-  { Icon: Calculator, t: 'Deterministic math', d: 'A pure calculator produces every number against published HUD limits. The model never computes.' },
-  { Icon: ShieldCheck, t: 'Structurally verdict-free', d: 'The output schema has no eligible / score / rank field. It cannot render a decision by construction.' },
-  { Icon: Lock, t: 'Private by default', d: 'Field values are encrypted at rest; names and addresses stay out of logs and off the packet unless you opt in.' },
-];
+import { useLang, t } from '@/lib/i18n';
 
 export default function Home() {
+  const [lang] = useLang();
+  const steps = [
+    { n: '01', title: t(lang, 's1t'), Icon: FileText, desc: t(lang, 's1d') },
+    { n: '02', title: t(lang, 's2t'), Icon: MessagesSquare, desc: t(lang, 's2d') },
+    { n: '03', title: t(lang, 's3t'), Icon: ClipboardCheck, desc: t(lang, 's3d') },
+  ];
+  const stats = [
+    { v: '100%', k: t(lang, 'stat_precision') }, { v: '96%', k: t(lang, 'stat_span') },
+    { v: '24', k: t(lang, 'stat_adv') }, { v: '0', k: t(lang, 'stat_verdicts') },
+  ];
+  const principles = [
+    { Icon: ScanLine, t: t(lang, 'g1t'), d: t(lang, 'g1d') },
+    { Icon: Calculator, t: t(lang, 'g2t'), d: t(lang, 'g2d') },
+    { Icon: ShieldCheck, t: t(lang, 'g3t'), d: t(lang, 'g3d') },
+    { Icon: Lock, t: t(lang, 'g4t'), d: t(lang, 'g4d') },
+  ];
+
   return (
     <main className="min-h-screen bg-paper">
       <NavBar />
-
       <section className="bg-grid">
         <div className="mx-auto max-w-6xl px-6 py-20">
           <span className="inline-flex items-center gap-2 rounded-full border border-sand-200 bg-surface px-3 py-1 text-xs font-medium text-sand-700 shadow-sm">
             <span className="h-1.5 w-1.5 rounded-full bg-brand" /> LIHTC · Section 42 · FY2026 MTSP · eff. 2026-05-01
           </span>
           <h1 className="mt-6 max-w-3xl text-4xl font-bold leading-[1.1] tracking-tight text-ink sm:text-6xl">
-            Know where you stand <span className="text-brand">before</span> you apply.
+            {t(lang, 'hero_a')} <span className="text-brand">{t(lang, 'hero_em')}</span> {t(lang, 'hero_b')}
           </h1>
-          <p className="mt-6 max-w-2xl text-lg leading-relaxed text-sand-700">
-            A renter-side copilot that extracts your documents, explains the rules with citations, runs the exact
-            income math against published HUD limits, and prepares a packet you control. You confirm every value.
-            A qualified human decides.
-          </p>
+          <p className="mt-6 max-w-2xl text-lg leading-relaxed text-sand-700">{t(lang, 'hero_sub')}</p>
           <div className="mt-9 flex flex-wrap items-center gap-3">
             <Link href="/profile" className="inline-flex items-center gap-2 rounded-lg bg-brand px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2">
-              Start your profile <ArrowRight size={16} />
+              {t(lang, 'start_profile')} <ArrowRight size={16} />
             </Link>
             <Link href="/understand" className="inline-flex items-center rounded-lg border border-sand-300 bg-surface px-6 py-3 text-sm font-semibold text-ink shadow-sm transition hover:bg-sand-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
-              Ask about the rules
+              {t(lang, 'ask_rules')}
             </Link>
           </div>
 
           <dl className="mt-14 grid max-w-3xl grid-cols-2 gap-px overflow-hidden rounded-2xl border border-sand-200 bg-sand-200 sm:grid-cols-4">
-            {STATS.map((s) => (
+            {stats.map((s) => (
               <div key={s.k} className="bg-surface px-5 py-4">
                 <dd className="tabnum font-mono text-2xl font-bold text-ink">{s.v}</dd>
                 <dt className="mt-0.5 text-xs text-sand-600">{s.k}</dt>
@@ -62,9 +56,9 @@ export default function Home() {
 
       <section className="border-t border-sand-200 bg-surface">
         <div className="mx-auto max-w-6xl px-6 py-16">
-          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-sand-600">The journey</h2>
+          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-sand-600">{t(lang, 'journey')}</h2>
           <div className="mt-6 grid gap-6 md:grid-cols-3">
-            {STEPS.map(({ n, title, Icon, desc }) => (
+            {steps.map(({ n, title, Icon, desc }) => (
               <div key={n} className="group relative rounded-2xl border border-sand-200 bg-paper p-6 transition hover:border-sand-300 hover:shadow-sm">
                 <span className="absolute right-5 top-5 font-mono text-xs text-sand-400">{n}</span>
                 <span className="grid h-11 w-11 place-items-center rounded-xl bg-ink text-sand-50 transition group-hover:bg-brand"><Icon size={20} /></span>
@@ -78,20 +72,17 @@ export default function Home() {
 
       <section id="guarantees" className="scroll-mt-20 border-t border-sand-200">
         <div className="mx-auto max-w-6xl px-6 py-16">
-          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-sand-600">Built on four guarantees</h2>
+          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-sand-600">{t(lang, 'guarantees_title')}</h2>
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {PRINCIPLES.map(({ Icon, t, d }) => (
-              <div key={t} className="rounded-2xl border border-sand-200 bg-surface p-5">
+            {principles.map(({ Icon, t: title, d }) => (
+              <div key={title} className="rounded-2xl border border-sand-200 bg-surface p-5">
                 <Icon size={20} className="text-brand" />
-                <h3 className="mt-3 text-sm font-semibold text-ink">{t}</h3>
+                <h3 className="mt-3 text-sm font-semibold text-ink">{title}</h3>
                 <p className="mt-1.5 text-xs leading-relaxed text-sand-600">{d}</p>
               </div>
             ))}
           </div>
-          <p className="mt-12 max-w-2xl text-sm text-sand-600">
-            RealDoor never determines eligibility — it never approves, denies, scores, or ranks anyone. It compares
-            your confirmed income to a published number. Only the property or housing authority decides.
-          </p>
+          <p className="mt-12 max-w-2xl text-sm text-sand-600">{t(lang, 'closing')}</p>
         </div>
       </section>
     </main>
