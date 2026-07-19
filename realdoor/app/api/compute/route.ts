@@ -42,15 +42,24 @@ export async function POST() {
   } as Record<string, PayFrequency>)[s.toLowerCase().replace(/[^a-z]/g, '')];
 
   const sources: IncomeSource[] = [];
+  const warnings: string[] = [];
+  const sizeVals = new Set<number>();
   let employmentLetterExpired = false;
+  let grossPayCount = 0;
   let householdSize = NaN;
   for (const [docId, f] of byDoc) {
-    if (f.has('household_size')) householdSize = Number(f.get('household_size'));
-    const freq = f.has('pay_frequency') ? normFreq(f.get('pay_frequency')!) : undefined;
-    if (f.has('gross_pay') && freq) sources.push({ amount: Number(f.get('gross_pay')), frequency: freq });
+    if (f.has('household_size')) { const hs = Number(f.get('household_size')); if (Number.isInteger(hs) && hs > 0) { sizeVals.add(hs); householdSize = hs; } }
+    if (f.has('gross_pay')) {
+      const raw = f.get('pay_frequency');
+      const freq = raw ? normFreq(raw) : undefined;
+      if (freq) { sources.push({ amount: Number(f.get('gross_pay')), frequency: freq }); grossPayCount++; }
+      else warnings.push(`Couldn't read the pay frequency${raw ? ` ("${raw}")` : ''} on a pay stub, so its income wasn't counted. Correct the pay frequency to include it.`);
+    }
     if (f.has('monthly_benefit')) sources.push({ amount: Number(f.get('monthly_benefit')), frequency: 'monthly' });
     if (typeOf.get(docId) === 'employment_letter' && f.has('document_date') && !isCurrent(f.get('document_date')!)) employmentLetterExpired = true;
   }
+  if (sizeVals.size > 1) warnings.push(`Documents give different household sizes (${[...sizeVals].join(', ')}). Using ${householdSize} — confirm the correct one.`);
+  if (grossPayCount > 1) warnings.push('Income from more than one pay stub is being summed. If any are the same job (not separate earners), that would over-count — a reviewer will verify.');
 
   // Income can be annualized without household size, but the threshold can't be chosen without it.
   if (sources.length === 0) return NextResponse.json({ error: 'Confirm at least one income source (gross pay + pay frequency, or a monthly benefit) before computing.' }, { status: 409 });
@@ -77,6 +86,7 @@ export async function POST() {
   return NextResponse.json({
     submission,
     review_reasons: readiness.reasons,
+    warnings,
     traces: [annualIncomeTrace(sources), thresholdTrace(seed, householdSize, citation60)],
     household_size: householdSize,
     bands: refBands[String(householdSize)] ?? null,   // {20..80} reference limits for the band ladder

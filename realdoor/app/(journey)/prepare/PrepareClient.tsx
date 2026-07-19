@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { CheckCircle2, XCircle, AlertTriangle, HelpCircle, Download, Trash2, ClipboardList, ShieldCheck, FileJson, Copy, Check, SlidersHorizontal } from 'lucide-react';
+import { toast } from '@/lib/toast';
 
 interface CField { documentId: string; field: string; value: string | null }
 interface ChecklistItem { doc_type: string; status: string; label: string; anchor?: string | null }
@@ -63,6 +64,7 @@ export default function PrepareClient() {
     const bytes = await pdf.save();
     const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }));
     const a = document.createElement('a'); a.href = url; a.download = 'realdoor-readiness-packet.pdf'; a.click(); URL.revokeObjectURL(url);
+    toast('Readiness packet downloaded', 'success');
   }
 
   function downloadJson() {
@@ -73,12 +75,13 @@ export default function PrepareClient() {
   }
   async function copyJson() {
     if (!compute?.submission) return;
-    try { await navigator.clipboard.writeText(JSON.stringify(compute.submission, null, 2)); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* clipboard blocked */ }
+    try { await navigator.clipboard.writeText(JSON.stringify(compute.submission, null, 2)); setCopied(true); setTimeout(() => setCopied(false), 1500); toast('Submission JSON copied', 'success'); } catch { toast('Clipboard was blocked by the browser', 'error'); }
   }
 
   async function del() {
     const r = await (await fetch('/api/session', { method: 'DELETE' })).json();
     setDeleted(r.fields ?? 0); setFields([]); setCompute(null); setChecklist(null);
+    toast(`Deleted — ${r.fields ?? 0} field rows zeroed and the key shredded`, 'success');
   }
 
   const SECTIONS = [['fields', 'Confirmed fields'], ['calc', 'Calculation'], ['result', 'Comparison'], ['citations', 'Citations'], ['checklist', 'Checklist']] as const;

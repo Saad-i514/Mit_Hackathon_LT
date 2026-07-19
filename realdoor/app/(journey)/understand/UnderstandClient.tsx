@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { Search, Scale, BookMarked, Landmark, FlaskConical, Loader2, ExternalLink } from 'lucide-react';
+import { toast } from '@/lib/toast';
 
 interface Citation { rule_id: string; source_url: string; source_locator: string; effective_date: string | null }
 interface Answer { refused: boolean; abstained: boolean; answer_markdown: string; citations: Citation[] }
@@ -41,6 +42,7 @@ export default function UnderstandClient() {
     setQ(question); setBusy(true); setAns(null);
     const r = await (await fetch('/api/rules', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question }) })).json();
     setAns(r); setBusy(false);
+    if (r.refused) toast('Decision question deflected — RealDoor never decides eligibility', 'info');
   };
 
   return (

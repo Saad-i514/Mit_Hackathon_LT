@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
+import Toaster from './Toaster';
 
 export const viewport: Viewport = { themeColor: '#B23A2E' };
 
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${inter.variable} ${jbmono.variable}`}>
-      <body>{children}</body>
+      <body>{children}<Toaster /></body>
     </html>
   );
 }

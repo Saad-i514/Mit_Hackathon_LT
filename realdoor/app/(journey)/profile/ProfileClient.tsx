@@ -5,6 +5,7 @@ import { extractFromFile, renderFileFirstPage } from '@/lib/ocr/client';
 import Term from '../Term';
 import CameraCapture from '../CameraCapture';
 import ProvenanceThread from '../ProvenanceThread';
+import { toast } from '@/lib/toast';
 
 interface BBox { page: number; x: number; y: number; w: number; h: number }
 interface Field { id: string; field: string; value: string | number | null; status: string; confidence: number; evidence: BBox[]; abstain_reason?: string }
@@ -79,6 +80,8 @@ export default function ProfileClient() {
     setDocs((prev) => [entry, ...prev.filter((e) => e.id !== entry.id)]);
     setRenderedId(entry.id);
     if (res.note) setNote(res.note);
+    else if (entry.fields.length) toast(`Read ${entry.fields.length} field${entry.fields.length > 1 ? 's' : ''} from ${entry.label}`, 'success');
+    if (entry.injections.length) toast(`${entry.injections.length} injection attempt${entry.injections.length > 1 ? 's' : ''} caught and quarantined`, 'warning');
     setBusy(false); setProgress('');
   }, [renderDoc]);
 
@@ -95,6 +98,8 @@ export default function ProfileClient() {
       if (res.error) { setNote(res.error); setBusy(false); return; }
       const entry: DocEntry = { id: res.documentId, label: file.name, docType: res.documentType, source: res.source ?? (usedOcr ? 'ocr' : 'pdf'), fields: res.fields ?? [], injections: res.injections ?? [], kind: 'upload', file };
       setDocs((prev) => [entry, ...prev]); setRenderedId(res.documentId);
+      if (entry.fields.length) toast(`Read ${entry.fields.length} field${entry.fields.length > 1 ? 's' : ''} from your document`, 'success');
+      if (entry.injections.length) toast(`${entry.injections.length} injection attempt${entry.injections.length > 1 ? 's' : ''} caught`, 'warning');
     } catch (e) { setNote(`Could not read the document: ${(e as Error).message}`); }
     setBusy(false); setProgress('');
   }, []);
@@ -107,7 +112,8 @@ export default function ProfileClient() {
 
   const runCompute = async () => {
     const r = await (await fetch('/api/compute', { method: 'POST' })).json();
-    if (r.error) { setNote(r.error); setResult(null); return r; }
+    if (r.error) { toast(r.error, 'error'); setResult(null); return r; }
+    (r.warnings as string[] | undefined)?.forEach((w) => toast(w, 'warning'));
     setResult(r); setFlashKey((k) => k + 1); return r;
   };
   const compute = async () => { setBusy(true); await runCompute(); setBusy(false); };
@@ -116,6 +122,7 @@ export default function ProfileClient() {
     await fetch('/api/confirm', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: fieldId, value }) });
     setDocs((prev) => prev.map((e) => ({ ...e, fields: e.fields.map((f) => f.id === fieldId ? { ...f, status: value === undefined ? 'confirmed' : 'corrected', value: value ?? f.value } : f) })));
     setEditing(null);
+    toast(value === undefined ? 'Value confirmed' : 'Correction saved', 'success');
     if (value !== undefined && result) { setRecomputing(true); await runCompute(); setRecomputing(false); }
   };
 
