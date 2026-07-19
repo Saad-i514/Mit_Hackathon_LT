@@ -44,7 +44,7 @@ export default function UnderstandClient() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-6 py-6">
+    <div>
       <div className="mb-5">
         <h1 className="text-2xl font-bold tracking-tight text-ink">Understand</h1>
         <p className="mt-1 max-w-2xl text-sm text-sand-700">Ask about LIHTC / Section 42 income qualification. Answers cite the frozen 2026 corpus. Decision questions are deflected — RealDoor never determines eligibility.</p>

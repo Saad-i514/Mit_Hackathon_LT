@@ -73,7 +73,7 @@ export default function PrepareClient() {
   const threshold = compute?.traces?.find((t) => /limit/i.test(t.label))?.result;
 
   return (
-    <div className="mx-auto max-w-5xl px-6 py-6">
+    <div className="mx-auto max-w-3xl">
       <div className="mb-5">
         <h1 className="text-2xl font-bold tracking-tight text-ink">Prepare</h1>
         <p className="mt-1 max-w-2xl text-sm text-sand-700">Review the checklist, choose what to include, and download a packet you control. No send path exists — download only.</p>
