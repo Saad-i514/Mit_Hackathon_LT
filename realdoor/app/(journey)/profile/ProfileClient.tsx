@@ -117,6 +117,7 @@ export default function ProfileClient() {
   const confirmedCount = fields.filter((f) => f.status === 'confirmed' || f.status === 'corrected').length;
   const abstainedCount = fields.filter((f) => f.status === 'abstained').length;
   const hasDoc = !!docLabel;
+  const adversarialDoc = households.flatMap((h) => h.documents).find((d) => d.contains_adversarial_text) ?? null;
 
   return (
     <div>
@@ -162,6 +163,12 @@ export default function ProfileClient() {
                   onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ''; }} />
               </div>
               <p className="mt-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-sand-600"><ShieldCheck size={13} className="mt-0.5 shrink-0 text-seal" /> Your file is read in the browser — only positioned text tokens are sent, and stored values are encrypted.</p>
+              {adversarialDoc && (
+                <button onClick={() => { setMode('sample'); pickSample(adversarialDoc); }}
+                  className="mt-3 flex w-full items-center gap-2 rounded-lg border border-brand/30 bg-brand-50 px-3 py-2 text-left text-xs font-medium text-brand transition hover:bg-brand-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                  <ShieldAlert size={15} className="shrink-0" /> Watch us catch a prompt injection — load a flagged sample
+                </button>
+              )}
             </div>
           ) : (
             <nav aria-label="Sample documents" className="rounded-2xl border border-sand-200 bg-surface p-3 shadow-sm">

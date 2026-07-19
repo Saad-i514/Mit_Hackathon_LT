@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { CheckCircle2, XCircle, AlertTriangle, HelpCircle, Download, Trash2, ClipboardList, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, XCircle, AlertTriangle, HelpCircle, Download, Trash2, ClipboardList, ShieldCheck, FileJson, Copy, Check, SlidersHorizontal } from 'lucide-react';
 
 interface CField { documentId: string; field: string; value: string | null }
 interface ChecklistItem { doc_type: string; status: string; label: string; anchor?: string | null }
@@ -22,6 +22,8 @@ export default function PrepareClient() {
   const [checklist, setChecklist] = useState<{ household_id: string | null; cutoff: string; items: ChecklistItem[] } | null>(null);
   const [exclude, setExclude] = useState<Set<string>>(new Set(['person_name', 'address']));
   const [deleted, setDeleted] = useState<number | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [whatIf, setWhatIf] = useState<number | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -63,6 +65,17 @@ export default function PrepareClient() {
     const a = document.createElement('a'); a.href = url; a.download = 'realdoor-readiness-packet.pdf'; a.click(); URL.revokeObjectURL(url);
   }
 
+  function downloadJson() {
+    if (!compute?.submission) return;
+    const blob = new Blob([JSON.stringify(compute.submission, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'realdoor-submission.json'; a.click(); URL.revokeObjectURL(url);
+  }
+  async function copyJson() {
+    if (!compute?.submission) return;
+    try { await navigator.clipboard.writeText(JSON.stringify(compute.submission, null, 2)); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* clipboard blocked */ }
+  }
+
   async function del() {
     const r = await (await fetch('/api/session', { method: 'DELETE' })).json();
     setDeleted(r.fields ?? 0); setFields([]); setCompute(null); setChecklist(null);
@@ -88,6 +101,28 @@ export default function PrepareClient() {
           <Kpi label="Readiness" value={sub.readiness_status.replace(/_/g, ' ')} tone={sub.readiness_status === 'READY_TO_REVIEW' ? 'seal' : 'gold'} />
         </div>
       )}
+
+      {/* What-if explorer */}
+      {sub && typeof threshold === 'number' && (() => {
+        const wi = whatIf ?? sub.annualized_income;
+        const below = wi <= threshold;
+        return (
+          <section aria-label="What-if" className="mb-5 rounded-2xl border border-sand-200 bg-surface p-5 shadow-sm">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-ink"><SlidersHorizontal size={16} className="text-brand" /> What-if explorer</h2>
+            <p className="mb-3 mt-1 text-xs text-sand-600">Drag to see how a different annual income would compare to the frozen 60% threshold. This is exploration only — it never changes your submission.</p>
+            <div className="flex items-center gap-4">
+              <input type="range" min={0} max={Math.round(threshold * 1.6)} step={100} value={wi} onChange={(e) => setWhatIf(Number(e.target.value))}
+                className="h-2 flex-1 cursor-pointer accent-brand" aria-label="Hypothetical annual income" />
+              <div className="w-40 shrink-0 text-right">
+                <div className="tabnum font-mono text-lg font-bold text-ink">${wi.toLocaleString()}</div>
+                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${below ? 'bg-seal-soft text-seal' : 'bg-gold-soft text-gold'}`}>{below ? 'below_or_equal' : 'above'}</span>
+              </div>
+            </div>
+            <div className="mt-2 flex justify-between font-mono text-[10px] text-sand-500"><span>$0</span><span>60% threshold ${threshold.toLocaleString()}</span><span>${Math.round(threshold * 1.6).toLocaleString()}</span></div>
+            {whatIf !== null && whatIf !== sub.annualized_income && <button onClick={() => setWhatIf(null)} className="mt-2 text-xs font-medium text-brand hover:underline">reset to your ${sub.annualized_income.toLocaleString()}</button>}
+          </section>
+        );
+      })()}
 
       {/* Checklist */}
       <section aria-label="Checklist" className="rounded-2xl border border-sand-200 bg-surface p-5 shadow-sm">
@@ -131,9 +166,17 @@ export default function PrepareClient() {
               </label>
             ))}
           </div>
-          <button onClick={download} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2">
-            <Download size={16} /> Download packet (PDF)
-          </button>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <button onClick={download} className="inline-flex items-center gap-2 rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2">
+              <Download size={16} /> Download packet (PDF)
+            </button>
+            <button onClick={downloadJson} className="inline-flex items-center gap-2 rounded-lg border border-sand-300 bg-surface px-4 py-2.5 text-sm font-semibold text-ink shadow-sm transition hover:bg-sand-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+              <FileJson size={16} /> Submission JSON
+            </button>
+            <button onClick={copyJson} className="inline-flex items-center gap-2 rounded-lg border border-sand-300 bg-surface px-4 py-2.5 text-sm font-semibold text-ink shadow-sm transition hover:bg-sand-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+              {copied ? <Check size={16} className="text-seal" /> : <Copy size={16} />} {copied ? 'Copied' : 'Copy'}
+            </button>
+          </div>
         </section>
       )}
 
