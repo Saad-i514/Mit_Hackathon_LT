@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
       './vendor/starter-pack/realdoor-hackathon-starter-pack/synthetic_documents/**',
       './vendor/starter-pack/realdoor-hackathon-starter-pack/evaluation/**',
       './vendor/starter-pack/realdoor-hackathon-starter-pack/rules/**',
+      // pdfjs loads its worker dynamically at runtime — the file tracer misses it otherwise.
+      './node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs',
     ],
   },
 };
