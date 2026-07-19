@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { FileText, MessagesSquare, ClipboardCheck, ArrowRight, ShieldCheck, ScanLine, Calculator, Lock } from 'lucide-react';
+import NavBar from './NavBar';
 
 const STEPS = [
   { n: '01', title: 'Profile', Icon: FileText, desc: 'Upload household documents. We extract allowlisted fields, show exactly where each value sits on the page, and you confirm or correct every one before anything downstream runs.' },
@@ -24,16 +25,7 @@ const PRINCIPLES = [
 export default function Home() {
   return (
     <main className="min-h-screen bg-paper">
-      <div className="border-b border-sand-200 bg-surface">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-6 py-4">
-          <span className="grid h-8 w-8 place-items-center rounded-md bg-brand font-bold text-white">R</span>
-          <span className="text-sm font-semibold tracking-tight text-ink">RealDoor</span>
-          <span className="rounded-full border border-sand-200 px-2 py-0.5 text-[11px] text-sand-600">Challenge 03 · RealPage × Hack-Nation</span>
-          <Link href="/profile" className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-sand-50 transition hover:bg-ink-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
-            Launch app <ArrowRight size={15} />
-          </Link>
-        </div>
-      </div>
+      <NavBar />
 
       <section className="bg-grid">
         <div className="mx-auto max-w-6xl px-6 py-20">
@@ -84,7 +76,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="border-t border-sand-200">
+      <section id="guarantees" className="scroll-mt-20 border-t border-sand-200">
         <div className="mx-auto max-w-6xl px-6 py-16">
           <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-sand-600">Built on four guarantees</h2>
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

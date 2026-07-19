@@ -75,10 +75,24 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-sand-200 bg-surface/90 px-4 py-3 backdrop-blur sm:px-6">
           <button onClick={() => setOpen(true)} aria-label="Open menu" className="rounded-md p-1 text-ink hover:bg-sand-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand md:hidden"><Menu size={20} /></button>
           <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm">
-            <span className="text-sand-500">RealDoor</span>
-            <span className="text-sand-300" aria-hidden>/</span>
+            <span className="hidden text-sand-500 sm:inline">RealDoor</span>
+            <span className="hidden text-sand-300 sm:inline" aria-hidden>/</span>
             <span className="font-semibold text-ink">{NAMES[path] ?? 'Journey'}</span>
           </nav>
+
+          {/* Horizontal stage nav (desktop) */}
+          <nav aria-label="Stages" className="ml-5 hidden items-center gap-1 lg:flex">
+            {NAV.map(({ href, n, label }) => {
+              const active = path === href;
+              return (
+                <Link key={href} href={href} aria-current={active ? 'page' : undefined}
+                  className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${active ? 'bg-ink text-sand-50' : 'text-sand-600 hover:bg-sand-100 hover:text-ink'}`}>
+                  <span className={`font-mono text-[11px] ${active ? 'text-brand' : 'text-sand-400'}`}>0{n}</span>{label}
+                </Link>
+              );
+            })}
+          </nav>
+
           <div className="ml-auto flex items-center gap-2">
             <span className="hidden items-center gap-1.5 rounded-full border border-sand-200 bg-sand-50 px-2.5 py-1 text-xs text-sand-700 lg:flex">
               <MapPin size={12} className="text-brand" /> Boston-Cambridge-Quincy, MA-NH
