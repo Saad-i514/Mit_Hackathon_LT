@@ -9,6 +9,9 @@ export default function Home() {
         The AI extracts, explains, retrieves, calculates, and prepares. The renter confirms. A
         qualified human decides.
       </p>
+      <a href="/profile" style={{ display: 'inline-block', marginTop: '1.5rem', background: 'var(--color-paper)', color: 'var(--color-ink)', fontWeight: 600, padding: '0.6rem 1.2rem', borderRadius: 6, textDecoration: 'none' }}>
+        Start · Profile
+      </a>
     </main>
   );
 }
