@@ -31,7 +31,23 @@ export default function ProfileClient() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => { fetch('/api/session', { method: 'POST' }).then(() => fetch('/api/households')).then((r) => r.json()).then((h) => setHouseholds(h.households)); }, []);
+  useEffect(() => {
+    (async () => {
+      await fetch('/api/session', { method: 'POST' });
+      const [h, w] = await Promise.all([
+        fetch('/api/households').then((r) => r.json()),
+        fetch('/api/workspace').then((r) => r.json()),
+      ]);
+      setHouseholds(h.households);
+      // Rehydrate documents added earlier this session so navigating away doesn't lose the workspace.
+      if (w.docs?.length) {
+        setDocs(w.docs.map((d: { id: string; label: string; docType: string; source: string; fileName: string | null; fields: Field[] }) => ({
+          id: d.id, label: d.label, docType: d.docType, source: d.source, fields: d.fields, injections: [],
+          kind: (d.fileName ? 'sample' : 'upload') as 'sample' | 'upload', fileName: d.fileName ?? undefined,
+        })));
+      }
+    })();
+  }, []);
 
   const renderDoc = useCallback(async (entry: { id: string; kind: 'sample' | 'upload'; fileName?: string; file?: File }): Promise<{ w: number; h: number } | null> => {
     const canvas = canvasRef.current; if (!canvas) return null;
@@ -206,6 +222,7 @@ export default function ProfileClient() {
             {docs.map((e) => {
               const Icon = DOC_ICON[e.docType] ?? FileText;
               const done = e.fields.filter((f) => f.status === 'confirmed' || f.status === 'corrected').length;
+              const viewable = !!(e.fileName || e.file);
               return (
                 <div key={e.id} className="overflow-hidden rounded-2xl border border-sand-200 bg-surface shadow-sm">
                   <button onClick={() => renderDoc(e)} className="flex w-full items-center gap-2 border-b border-sand-200 bg-sand-50 px-4 py-2.5 text-left transition hover:bg-sand-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
@@ -232,7 +249,7 @@ export default function ProfileClient() {
                             <div className="flex shrink-0 items-center gap-2"><ConfPill c={f.confidence} /><StatusBadge status={f.status} /></div>
                           </div>
                           <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs font-medium">
-                            {f.evidence?.[0] && <button onClick={() => showEvidence(f.id)} className="inline-flex items-center gap-1 text-sand-600 hover:text-ink focus:outline-none focus-visible:underline"><Eye size={13} /> evidence</button>}
+                            {viewable && f.evidence?.[0] && <button onClick={() => showEvidence(f.id)} className="inline-flex items-center gap-1 text-sand-600 hover:text-ink focus:outline-none focus-visible:underline"><Eye size={13} /> evidence</button>}
                             {f.status === 'draft' && <button onClick={() => confirm(f.id)} className="inline-flex items-center gap-1 text-seal hover:opacity-80 focus:outline-none focus-visible:underline"><Check size={13} /> confirm</button>}
                             {f.status !== 'abstained' && <button onClick={() => setEditing(f.id)} className="inline-flex items-center gap-1 text-brand hover:text-brand-dark focus:outline-none focus-visible:underline"><Pencil size={12} /> correct</button>}
                             {fdone && <span className="text-[11px] text-seal">✓ {f.status}</span>}

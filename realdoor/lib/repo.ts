@@ -45,6 +45,17 @@ export async function confirmField(sessionId: string, id: string, correctedValue
   return { field: cur?.field ?? 'unknown', status };
 }
 
+/** All fields for a session (any status) — used to rehydrate the Profile workspace after navigation. */
+export async function getSessionFields(sessionId: string) {
+  const key = await dataKey(sessionId);
+  const rows = await db.select().from(profileFields).where(eq(profileFields.sessionId, sessionId));
+  return rows.map((r) => ({
+    id: r.id, documentId: r.documentId, field: r.field,
+    value: r.valueEnc ? decryptField(r.valueEnc, key) : null,
+    status: r.status, confidence: r.confidence, evidence: r.evidence,
+  }));
+}
+
 /** THE GATE. All downstream reads route through here; drafts and abstentions never pass. */
 export async function getConfirmedFields(sessionId: string): Promise<{ documentId: string; field: string; value: string | null }[]> {
   const key = await dataKey(sessionId);
