@@ -1,7 +1,9 @@
 'use client';
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { FileText, Receipt, Mail, Landmark, Car, Eye, Check, Pencil, ShieldAlert, ShieldCheck, Loader2, ArrowRight, FileWarning, UploadCloud, FolderOpen, X, FileStack } from 'lucide-react';
+import { FileText, Receipt, Mail, Landmark, Car, Eye, Check, Pencil, ShieldAlert, ShieldCheck, Loader2, ArrowRight, FileWarning, UploadCloud, FolderOpen, X, FileStack, MessageSquareText, Camera } from 'lucide-react';
 import { extractFromFile, renderFileFirstPage } from '@/lib/ocr/client';
+import Term from '../Term';
+import CameraCapture from '../CameraCapture';
 
 interface BBox { page: number; x: number; y: number; w: number; h: number }
 interface Field { id: string; field: string; value: string | number | null; status: string; confidence: number; evidence: BBox[]; abstain_reason?: string }
@@ -28,6 +30,7 @@ export default function ProfileClient() {
   const [dim, setDim] = useState({ w: 612, h: 792 });
   const [renderedId, setRenderedId] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [camera, setCamera] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -114,13 +117,18 @@ export default function ProfileClient() {
   const allFields = docs.flatMap((e) => e.fields);
   const focusField = allFields.find((f) => f.id === focused);
   const box = focusField?.evidence?.[0];
-  const confirmedCount = allFields.filter((f) => f.status === 'confirmed' || f.status === 'corrected').length;
+  const isDone = (f: Field) => f.status === 'confirmed' || f.status === 'corrected';
+  const confirmedCount = allFields.filter(isDone).length;
   const abstainedCount = allFields.filter((f) => f.status === 'abstained').length;
+  const incomeConfirmed = allFields.some((f) => ['gross_pay', 'monthly_benefit', 'hourly_rate', 'net_pay', 'gross_receipts'].includes(f.field) && isDone(f));
+  const sizeConfirmed = allFields.some((f) => f.field === 'household_size' && isDone(f));
+  const hasResult = !!(result?.submission);
   const injections = docs.flatMap((e) => e.injections.map((i) => ({ ...i, doc: e.label })));
   const adversarialDoc = households.flatMap((h) => h.documents).find((d) => d.contains_adversarial_text) ?? null;
 
   return (
     <div>
+      {camera && <CameraCapture onCapture={(f) => { setCamera(false); handleFile(f); }} onClose={() => setCamera(false)} />}
       <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-ink">Profile</h1>
@@ -156,9 +164,14 @@ export default function ProfileClient() {
                 <UploadCloud size={28} className="mx-auto text-brand" />
                 <p className="mt-3 text-sm font-medium text-ink">Drop a document</p>
                 <p className="mt-1 text-xs text-sand-600">PDF, PNG or JPG · scans are OCR&apos;d in your browser</p>
-                <button onClick={() => fileRef.current?.click()} className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
-                  <FolderOpen size={15} /> Choose file
-                </button>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  <button onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                    <FolderOpen size={15} /> Choose file
+                  </button>
+                  <button onClick={() => setCamera(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-sand-300 bg-surface px-4 py-2 text-sm font-semibold text-ink shadow-sm transition hover:bg-sand-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                    <Camera size={15} /> Take a photo
+                  </button>
+                </div>
                 <input ref={fileRef} type="file" accept=".pdf,image/png,image/jpeg,image/webp" className="sr-only"
                   onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ''; }} />
               </div>
@@ -205,6 +218,7 @@ export default function ProfileClient() {
               : docs.length ? <span className="flex items-center gap-2"><FileStack size={15} /> {docs.length} document{docs.length > 1 ? 's' : ''} · {confirmedCount} of {allFields.length} confirmed</span>
                 : mode === 'upload' ? 'Add a document to begin.' : 'Pick a sample to begin.'}
           </div>
+          <Completeness hasDoc={docs.length > 0} incomeConfirmed={incomeConfirmed} sizeConfirmed={sizeConfirmed} hasResult={hasResult} onCompute={compute} />
           {note && (
             <p role="alert" className="mb-3 flex items-start gap-2 rounded-lg border border-gold/30 bg-gold-soft px-3 py-2 text-sm text-gold">
               <FileWarning size={16} className="mt-0.5 shrink-0" /><span className="flex-1">{note}</span>
@@ -355,6 +369,7 @@ function ResultCard({ result, recomputing, flashKey }: { result: Record<string, 
         <Stat label="Comparison" value={s.comparison} tone={below ? 'seal' : 'gold'} />
         <Stat label="Readiness" value={s.readiness_status.replace(/_/g, ' ')} tone={ready ? 'seal' : 'gold'} />
       </div>
+      <PlainEnglish result={result} />
       {bands && <BandLadder bands={bands} income={s.annualized_income} />}
       <div className="px-4 py-3">
         {reasons.length > 0 && <div className="mb-2 text-xs font-medium text-gold">Review: {reasons.join(', ')}</div>}
@@ -397,4 +412,48 @@ function BandLadder({ bands, income }: { bands: Record<string, number>; income: 
 function Stat({ label, value, tone }: { label: string; value: string; tone?: 'seal' | 'gold' }) {
   const t = tone === 'seal' ? 'text-seal' : tone === 'gold' ? 'text-gold' : 'text-ink';
   return <div className="bg-surface px-4 py-3"><div className="text-[11px] uppercase tracking-wide text-sand-500">{label}</div><div className={`tabnum mt-1 font-mono text-sm font-semibold ${t}`}>{value}</div></div>;
+}
+
+// Guided progress — always names the single next action so a first-timer never wonders what to do.
+function Completeness({ hasDoc, incomeConfirmed, sizeConfirmed, hasResult, onCompute }:
+  { hasDoc: boolean; incomeConfirmed: boolean; sizeConfirmed: boolean; hasResult: boolean; onCompute: () => void }) {
+  const steps = [hasDoc, incomeConfirmed, sizeConfirmed, hasResult];
+  const done = steps.filter(Boolean).length;
+  const pct = Math.round((done / steps.length) * 100);
+  let next: React.ReactNode;
+  if (!hasDoc) next = 'Add your first document — a pay stub works well.';
+  else if (!incomeConfirmed) next = 'Confirm your income fields (gross pay and pay frequency).';
+  else if (!sizeConfirmed) next = 'Add an application with your household size, then confirm it.';
+  else if (!hasResult) next = <>You have what you need — <button onClick={onCompute} className="font-semibold text-brand underline">compute your comparison</button>.</>;
+  else next = <>All set. Head to <a href="/prepare" className="font-semibold text-brand underline">Prepare</a> to download your packet.</>;
+  return (
+    <div className="mb-3 rounded-xl border border-sand-200 bg-surface p-3 shadow-sm">
+      <div className="flex items-center justify-between text-xs">
+        <span className="font-medium text-ink">You’re {pct}% ready</span>
+        <span className="font-mono text-sand-500">{done}/4</span>
+      </div>
+      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-sand-100"><div className="h-full rounded-full bg-seal transition-all" style={{ width: `${pct}%` }} /></div>
+      <p className="mt-2 flex items-start gap-1.5 text-xs text-sand-700"><ArrowRight size={13} className="mt-0.5 shrink-0 text-brand" /> <span><b>Next:</b> {next}</span></p>
+    </div>
+  );
+}
+
+// Deterministic plain-language summary — built from the computed values, so it can never state a verdict.
+function PlainEnglish({ result }: { result: Record<string, unknown> }) {
+  const s = result.submission as { annualized_income: number; comparison: string };
+  const size = result.household_size as number | undefined;
+  const threshold = (result.bands as Record<string, number> | null)?.['60'];
+  const income = s.annualized_income;
+  return (
+    <div className="mx-4 mt-4 rounded-xl border border-sand-200 bg-paper p-4">
+      <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-sand-500"><MessageSquareText size={13} className="text-brand" /> In plain English</div>
+      {s.comparison === 'no_frozen_threshold' ? (
+        <p className="text-sm leading-relaxed text-ink-soft">The published table doesn’t cover a household of {size ?? 'this size'}, so there’s no 60% <Term k="threshold">limit</Term> to compare against. A housing authority reviews cases outside the table.</p>
+      ) : (
+        <p className="text-sm leading-relaxed text-ink-soft">
+          Your documented annual income is <b className="font-mono">${income.toLocaleString()}</b>. The published 60% <Term k="threshold">limit</Term> for a household of {size} is <b className="font-mono">${(threshold ?? 0).toLocaleString()}</b>. Your income is <b>{s.comparison === 'below_or_equal' ? 'at or below' : 'above'}</b> that number. This is a <Term k="comparison">comparison</Term> to a published figure — <b>a housing authority makes the final decision.</b>
+        </p>
+      )}
+    </div>
+  );
 }
